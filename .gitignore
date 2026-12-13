@@ -1,0 +1,27 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+bin/
+coverage/
+
+# Agent scratchpads, quarantine & local runtime artifacts
+.agents/artifacts/
+.agents/scratch/
+.dirtyroom/
+scratch/
+
+# Local SQLite databases & journals
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-*
+
+# Secrets & environment files
+.env
+.env.*
+*.pem
+*.key
+
+# OS artifacts
+.DS_Store

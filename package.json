@@ -1,0 +1,49 @@
+{
+  "name": "@agyis-labs/opencode-connector",
+  "version": "0.1.0-alpha.0",
+  "description": "Active bidirectional OpenCode connector for Antigravity and agyis-harness via read-only SQLite, sanctioned CLI/Service APIs, and dual-platform stdio MCP.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "agyis-occ": "./src/cli.ts"
+  },
+  "files": [
+    "src",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "cli": "bun run src/cli.ts",
+    "build:bin": "bun build --compile src/cli.ts --outfile dist/agyis-occ"
+  },
+  "engines": {
+    "bun": ">=1.2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agyis-labs/opencode-connector.git"
+  },
+  "homepage": "https://github.com/agyis-labs/opencode-connector#readme",
+  "bugs": {
+    "url": "https://github.com/agyis-labs/opencode-connector/issues"
+  },
+  "keywords": [
+    "agyis",
+    "opencode",
+    "antigravity",
+    "mcp",
+    "bun",
+    "sqlite",
+    "crosstalk",
+    "cli"
+  ],
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "typescript": "^5.8.0"
+  }
+}

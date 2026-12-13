@@ -1,0 +1,134 @@
+# Roadmap — `@agyis-labs/opencode-connector`
+
+This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector` (`agyis-occ`), including explicit entry criteria, deliverables, and exit verification gates.
+
+---
+
+## Status Overview
+
+| Phase | Milestone | Status |
+| :--- | :--- | :--- |
+| **Phase 0** | Foundation, Architecture & Governance Lock | **In Progress (Scaffolded)** |
+| **Phase 1** | Read-Only OpenCode Discovery, Summarizer & Parity | Planned |
+| **Phase 2** | Agyis Contract Bridges & Quality Gate Graduation | Planned |
+| **Phase 3** | Active Bidirectional Steering & Dual-Platform Stdio MCP | Planned |
+| **Phase 4** | Release Packaging & Modular Upstream Cohesion | Planned |
+
+---
+
+## Phase 0 — Foundation, Architecture & Governance Lock
+
+**Status:** In Progress (Scaffolded & Verified; ready for final Custodian Git commit & Antigravity project registration)
+
+### Deliverables
+- [x] Repository scaffold with MIT license (`Copyright (c) 2026 Agyis Labs Contributors`) and `.gitignore` protecting local databases, scratchpads, `.dirtyroom/`, and secret files.
+- [x] Unified dual-platform [`AGENTS.md`](AGENTS.md) read natively by both Antigravity and OpenCode.
+- [x] Architectural specification ([`docs/architecture.md`](docs/architecture.md)), dual-platform workflow runbook ([`docs/dual-platform-workflow.md`](docs/dual-platform-workflow.md)), and foundational ADRs (`ADR-001` through `ADR-004`).
+- [x] Bun-first TypeScript package (`@agyis-labs/opencode-connector`, `0.1.0-alpha.0`, zero runtime dependencies, strict `tsconfig.json`).
+- [x] Minimal `agyis-occ` CLI (`--version`, `--help`, `status [--manifest] [--json]`) with `ConnectorManifest` exports and hermetic `bun test` smoke suite.
+- [x] Lightweight Ubuntu GitHub Actions CI (`.github/workflows/ci.yml`).
+- [ ] Local Git repository initialization and initial `main` commit (Custodian custody gate).
+- [ ] Antigravity workspace registration via `agyis project ensure` (Custodian custody gate).
+
+### Exit Verification Gates
+- [x] `bun install` resolves cleanly with zero runtime dependencies (`@types/bun` and `typescript` dev-only).
+- [x] `bun run typecheck` exits `0`.
+- [x] `bun test` exits `0` in sub-second latency with zero host DB reads.
+- [x] `bun run src/cli.ts --version` and `bun run src/cli.ts status --manifest --json` exit `0` and emit valid outputs.
+- [x] Zero personal usernames, host paths, or secrets anywhere in tracked files.
+- [x] Independent review clearance prior to initial `main` commit.
+- [ ] Clean local `main` commit and Antigravity project registration completed by Custodian.
+
+---
+
+## Phase 1 — Read-Only OpenCode Discovery, Summarizer & Parity
+
+**Status:** Planned
+
+### Entry Criteria
+- Phase 0 merged on `main` with passing CI.
+
+### Deliverables
+- Schema-tolerant read-only SQLite driver (`bun:sqlite` primary, `node:sqlite` secondary adapter for Node `>= 22.5`) enforcing `readonly: true` and `PRAGMA query_only = ON`.
+- Dynamic schema capability introspection (`sqlite_master` + `PRAGMA table_info`) covering OpenCode `v2.5.1` tables (`project`, `session_v2`, `session_message`, `session_part`, `worktree`, `kv`) and graceful fallback on schema drift.
+- Cross-platform path discovery (`~/.local/share/opencode/opencode.db`, XDG overrides, `OPENCODE_DB_PATH`).
+- Fail-closed secret and host-path redaction engine (ON by default, with `.dirtyroom/` and `.env`/`.pem`/`.key` blocks).
+- CLI commands:
+  - `agyis-occ status` (extended with live read-only DB & local service discovery while preserving zero-IO `--manifest`).
+  - `agyis-occ sessions` (list, filter by project/worktree/recency, `--json`).
+  - `agyis-occ inspect <session-id>` (messages, parts, tool invocations, worktree metadata, redacted output).
+  - `agyis-occ summarize <session-id>` (compaction-segmented streaming summary).
+  - `agyis-occ parity` (compare `~/.agents/skills/` and MCP server surfaces between Antigravity and OpenCode).
+- Hermetic synthetic OpenCode `v2.5.1` SQLite fixtures in `tests/` plus opt-in live read-only smoke script.
+
+### Exit Verification Gates
+- `bun run typecheck` and `bun test` pass with synthetic SQLite fixtures (zero host DB access in default test runs).
+- Explicit write-attempt test proves SQLite driver rejects mutations (`PRAGMA query_only = ON`).
+- Redaction test suite verifies secret scrubbing, path anonymization, and `.dirtyroom/` hard blocks.
+- Cross-platform verification (`ag/*` authored -> OpenCode verified, or `oc/*` authored -> Antigravity verified).
+
+---
+
+## Phase 2 — Agyis Contract Bridges & Quality Gate Graduation
+
+**Status:** Planned
+
+### Entry Criteria
+- Phase 1 read-only driver, redaction engine, and discovery commands merged on `main`.
+
+### Deliverables
+- `[CROSSTALK-V1]` baton exporter and atomic `inbound_<cid>.json` writer (`agyis-occ baton`):
+  - Full `crosstalk.baton.v1` JSON schema compatibility with `agyis-harness`.
+  - Hop ceiling (`<= 3`, default `2`), self-target rejection, lineage/project-lineage cycle detection, `.dirtyroom/` hard blocks, and `.git/info/exclude` hygiene.
+  - Cross-contract parity fixtures validated against `agyis-harness`'s `parse_crosstalk_envelope` contract.
+- Audit Pipeline v2 normalized JSONL telemetry exporter (`agyis-occ telemetry`):
+  - Normalized streams for `sessions`, `steps`, `tool_calls`, and `user_interventions` with default redaction.
+- **Quality Gate Graduation**:
+  - Architectural fitness check script enforcing acyclic module imports (DAG), file-size ceilings, zero `: any`, and zero empty `catch {}`.
+  - GitHub Actions CI expanded to Ubuntu, macOS, and Windows matrix.
+
+### Exit Verification Gates
+- All Phase 2 contract tests pass across Ubuntu, macOS, and Windows CI matrix.
+- Architectural fitness gate passes with zero violations.
+- Contract fixture verification confirms `[CROSSTALK-V1]` envelope and `crosstalk.baton.v1` parity without importing or editing `agyis-harness` code.
+
+---
+
+## Phase 3 — Active Bidirectional Steering & Dual-Platform Stdio MCP
+
+**Status:** Planned
+
+### Entry Criteria
+- Phase 2 baton contract, redaction guards, and fitness/matrix CI merged on `main`.
+
+### Deliverables
+- Sanctioned active steering (`agyis-occ steer`):
+  - OpenCode direction via `opencode run` and local `opencode api` (reading local `service.json` auth material in memory only, never logging tokens).
+  - Antigravity direction via sanctioned `agy` and `agyis crosstalk` CLI surfaces.
+  - Safe-by-default `--dry-run` preflight preview, explicit `--send` / confirmation gating, and D6 hop/cycle enforcement.
+- Dual-platform stdio MCP server (`agyis-occ mcp`):
+  - Lean, deterministic stdio JSON-RPC MCP tool surface usable natively by both Antigravity (`mcp_config.json`) and OpenCode (`opencode.json`).
+  - Read-only discovery tools (`occ_status`, `occ_list_sessions`, `occ_inspect_session`, `occ_summarize_session`, `occ_check_parity`) and guarded orchestration tools (`occ_export_baton`, `occ_steer_session`).
+
+### Exit Verification Gates
+- Hermetic transport tests cover dry-run preflight, credential non-leakage, hop/cycle rejection, and stdio MCP JSON-RPC protocol compliance.
+- End-to-end dogfooding verified in both Antigravity and OpenCode MCP host sessions.
+
+---
+
+## Phase 4 — Release Packaging & Modular Upstream Cohesion
+
+**Status:** Planned
+
+### Entry Criteria
+- Phase 3 bidirectional steering and stdio MCP server merged and dogfooded on both platforms.
+
+### Deliverables
+- `bun build --compile` single-file binary builds across supported platforms (`dist/agyis-occ`).
+- Package publishing readiness (`@agyis-labs/opencode-connector`) and SemVer release checklist.
+- `agyis-occ doctor` environment diagnostics (Bun/Node runtime check, read-only DB probe, local service availability, Antigravity/OpenCode MCP registration verification).
+- Optional zero-coupling discovery documentation showing how `agyis-harness` and OpenCode users wire `agyis-occ` via CLI/MCP configuration without modifying `agyis-harness` core.
+
+### Exit Verification Gates
+- Compiled binary smoke tests pass (`--version`, `status --manifest --json`, `doctor --json`).
+- Full matrix CI, architectural fitness gate, and security/hygiene audit pass cleanly prior to `v0.1.0` tagging.
