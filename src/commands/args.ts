@@ -2,6 +2,7 @@ export interface CommandArgSpec {
   readonly commandName: string;
   readonly booleanFlags?: readonly string[] | undefined;
   readonly valueFlags?: readonly string[] | undefined;
+  readonly multiValueFlags?: readonly string[] | undefined;
   readonly maxPositionals?: number | undefined;
 }
 
@@ -9,6 +10,7 @@ export interface ParsedCommandArgs {
   readonly help: boolean;
   readonly flags: ReadonlyMap<string, boolean>;
   readonly values: ReadonlyMap<string, string>;
+  readonly multiValues: ReadonlyMap<string, readonly string[]>;
   readonly positionals: readonly string[];
 }
 
@@ -34,9 +36,20 @@ export function parseCommandArgs(
 ): ArgParseResult {
   const boolSet = new Set(spec.booleanFlags ?? []);
   const valueSet = new Set(spec.valueFlags ?? []);
+  const multiValueSet = new Set(spec.multiValueFlags ?? []);
   const flags = new Map<string, boolean>();
   const values = new Map<string, string>();
+  const multiValues = new Map<string, string[]>();
   const positionals: string[] = [];
+
+  const appendMultiValue = (flagName: string, flagValue: string): void => {
+    const bucket = multiValues.get(flagName);
+    if (bucket !== undefined) {
+      bucket.push(flagValue);
+    } else {
+      multiValues.set(flagName, [flagValue]);
+    }
+  };
 
   let help = false;
   let endOfOptions = false;
@@ -62,6 +75,16 @@ export function parseCommandArgs(
       if (eqIndex !== -1) {
         const flagName = token.slice(0, eqIndex);
         const flagValue = token.slice(eqIndex + 1);
+        if (multiValueSet.has(flagName)) {
+          if (flagValue.length === 0) {
+            return {
+              ok: false,
+              error: `Option "${flagName}" for "${spec.commandName}" requires a non-empty value.`,
+            };
+          }
+          appendMultiValue(flagName, flagValue);
+          continue;
+        }
         if (valueSet.has(flagName)) {
           if (flagValue.length === 0) {
             return {
@@ -86,6 +109,19 @@ export function parseCommandArgs(
 
       if (boolSet.has(token)) {
         flags.set(token, true);
+        continue;
+      }
+
+      if (multiValueSet.has(token)) {
+        const next = argv[i + 1];
+        if (next === undefined || next.length === 0) {
+          return {
+            ok: false,
+            error: `Option "${token}" for "${spec.commandName}" requires a value.`,
+          };
+        }
+        appendMultiValue(token, next);
+        i += 1;
         continue;
       }
 
@@ -125,9 +161,33 @@ export function parseCommandArgs(
       help,
       flags,
       values,
+      multiValues,
       positionals,
     },
   };
+}
+
+export function parseIntegerOption(
+  raw: string,
+  flagName: string,
+):
+  | { readonly ok: true; readonly value: number }
+  | { readonly ok: false; readonly error: string } {
+  const trimmed = raw.trim();
+  if (!/^-?\d+$/.test(trimmed)) {
+    return {
+      ok: false,
+      error: `Invalid value "${raw}" for ${flagName}: expected an integer.`,
+    };
+  }
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value)) {
+    return {
+      ok: false,
+      error: `Invalid value "${raw}" for ${flagName}: integer out of safe range.`,
+    };
+  }
+  return { ok: true, value };
 }
 
 export function parsePositiveIntOption(

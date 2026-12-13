@@ -83,9 +83,9 @@ describe("CONNECTOR_MANIFEST contract", () => {
       "inspect",
       "summarize",
       "parity",
+      "baton",
     ]);
     expect(CONNECTOR_MANIFEST.plannedCommands).toEqual([
-      "baton",
       "telemetry",
       "steer",
       "mcp",
@@ -125,12 +125,15 @@ describe("runCli in-process contract", () => {
       const code = runCli(argv, capture.io);
       expect(code).toBe(0);
       expect(capture.getStderr()).toBe("");
-      expect(capture.getStdout()).toContain("Phase 1 Commands (implemented):");
+      expect(capture.getStdout()).toContain(
+        "Implemented Commands (Phase 1 + Phase 2a Baton PoC):",
+      );
       expect(capture.getStdout()).toContain("status");
       expect(capture.getStdout()).toContain("sessions");
       expect(capture.getStdout()).toContain("inspect");
       expect(capture.getStdout()).toContain("summarize");
       expect(capture.getStdout()).toContain("parity");
+      expect(capture.getStdout()).toContain("baton");
       expect(capture.getStdout()).toContain("[planned");
       expect(capture.getStdout()).toContain("mcp");
     }
@@ -226,6 +229,7 @@ describe("runCli in-process contract", () => {
       ["--version", "extra"],
       ["status", "--bad-flag"],
       ["baton"],
+      ["baton", "--dry-run", "--send", "--summary", "conflict"],
       ["telemetry"],
       ["steer"],
       ["mcp"],

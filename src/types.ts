@@ -507,6 +507,155 @@ export interface LiveStatusDiscovery {
   readonly redaction: RedactionStats;
 }
 
+export type CrosstalkIntent = "handoff" | "succession" | "steer";
+
+export type CrosstalkTargetPlatform = "opencode" | "antigravity";
+
+export type CrosstalkGuardReason =
+  | "hop_limit_exceeded"
+  | "self_target"
+  | "cycle_detected"
+  | "dirtyroom_leakage"
+  | "sensitive_artifact_blocked";
+
+export interface CrosstalkGuardViolation {
+  readonly reason: CrosstalkGuardReason;
+  readonly message: string;
+  readonly detail?: string | undefined;
+}
+
+export interface CrosstalkGuardResult {
+  readonly ok: boolean;
+  readonly violations: readonly CrosstalkGuardViolation[];
+}
+
+export type CrosstalkBatonBlockedCategory =
+  | "dirtyroom"
+  | "env_file"
+  | "pem_file"
+  | "key_file"
+  | "secret_file";
+
+export interface CrosstalkBatonRedactionSummary {
+  readonly secrets_redacted: number;
+  readonly paths_anonymized: number;
+  readonly blocked_refs: number;
+  readonly blocked_categories: readonly CrosstalkBatonBlockedCategory[];
+  readonly has_blocked_refs: boolean;
+  readonly dirtyroom_detected: boolean;
+  readonly strict: boolean;
+}
+
+export interface CrosstalkEnvelopeInput {
+  readonly fromCid?: string | null | undefined;
+  readonly fromProject?: string | null | undefined;
+  readonly toProject?: string | null | undefined;
+  readonly intent?: CrosstalkIntent | string | null | undefined;
+  readonly hop?: number | undefined;
+  readonly maxHops?: number | undefined;
+  readonly roleHint?: string | null | undefined;
+  readonly groupId?: string | null | undefined;
+  readonly lineage?: readonly string[] | undefined;
+  readonly projectLineage?: readonly string[] | undefined;
+  readonly artifacts?: readonly string[] | undefined;
+  readonly body?: string | undefined;
+}
+
+export interface ParsedCrosstalkEnvelope {
+  readonly fromCid: string | null;
+  readonly fromProject: string | null;
+  readonly toProject: string | null;
+  readonly intent: string;
+  readonly hop: number;
+  readonly maxHops: number;
+  readonly roleHint: string | null;
+  readonly groupId: string | null;
+  readonly lineage: readonly string[];
+  readonly projectLineage: readonly string[];
+  readonly artifacts: readonly string[];
+  readonly body: string;
+}
+
+export type CrosstalkBatonDirection = "inbound" | "outbound";
+
+export type CrosstalkBatonKind = "inbound_baton" | "outbound_ledger";
+
+export interface CrosstalkBatonLedgerRecord {
+  readonly schema_version: "crosstalk.baton.v1";
+  readonly conversation_id: string;
+  readonly from_cid: string | null;
+  readonly from_project: string;
+  readonly to_project: string;
+  readonly to_project_id: string | null;
+  readonly intent: CrosstalkIntent;
+  readonly hop: number;
+  readonly max_hops: number;
+  readonly role_hint: string | null;
+  readonly group_id: string | null;
+  readonly title: string;
+  readonly lineage: readonly string[];
+  readonly project_lineage: readonly string[];
+  readonly artifacts: readonly string[];
+  readonly brief_preview: string;
+  readonly redaction: CrosstalkBatonRedactionSummary;
+  readonly created_at: string;
+  readonly consumed: boolean;
+  readonly direction: CrosstalkBatonDirection;
+  readonly kind: CrosstalkBatonKind;
+  readonly to_cid: string;
+  readonly target_workspace?: string | undefined;
+  readonly redacted?: true | undefined;
+}
+
+export interface CrosstalkDispatchPlan {
+  readonly target: CrosstalkTargetPlatform;
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly stdin: string | null;
+  readonly dryRun: boolean;
+  readonly timeoutMs: number;
+}
+
+export interface OpenCodeRunSummary {
+  readonly sessionId: string | null;
+  readonly assistantText: string;
+  readonly toolUseCount: number;
+  readonly stepFinishCount: number;
+  readonly errorMessages: readonly string[];
+  readonly eventCount: number;
+}
+
+export interface AntigravityDispatchSummary {
+  readonly conversationId: string | null;
+}
+
+export interface CrosstalkDispatchResult {
+  readonly executed: boolean;
+  readonly exitCode: number | null;
+  readonly plan: CrosstalkDispatchPlan;
+  readonly opencode?: OpenCodeRunSummary | undefined;
+  readonly antigravity?: AntigravityDispatchSummary | undefined;
+  readonly stdoutPreview?: string | undefined;
+  readonly stderrPreview?: string | undefined;
+}
+
+export interface CommandRunnerInput {
+  readonly command: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly stdin: string | null;
+  readonly timeoutMs: number;
+}
+
+export interface CommandRunnerOutput {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+export type CommandRunner = (input: CommandRunnerInput) => CommandRunnerOutput;
+
 export interface CliIo {
   readonly stdout: (chunk: string) => void;
   readonly stderr: (chunk: string) => void;
@@ -518,4 +667,5 @@ export interface CliRuntimeContext {
   readonly platform?: PlatformKind | undefined;
   readonly cwd?: string | undefined;
   readonly nowMs?: number | undefined;
+  readonly commandRunner?: CommandRunner | undefined;
 }

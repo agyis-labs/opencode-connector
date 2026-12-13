@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 
+import { handleBatonCommand } from "./commands/baton.ts";
 import { handleInspectCommand } from "./commands/inspect.ts";
 import { handleParityCommand } from "./commands/parity.ts";
 import { handleSessionsCommand } from "./commands/sessions.ts";
@@ -50,7 +51,7 @@ function formatHelp(): string {
     `  ${CLI_NAME} --version | -v`,
     `  ${CLI_NAME} --help | -h`,
     "",
-    "Phase 1 Commands (implemented):",
+    "Implemented Commands (Phase 1 + Phase 2a Baton PoC):",
     implementedLines,
     "",
     "Planned Commands (Phases 2-4):",
@@ -63,6 +64,7 @@ function formatHelp(): string {
     `  ${CLI_NAME} inspect <session-id> --json`,
     `  ${CLI_NAME} summarize <session-id> --ndjson`,
     `  ${CLI_NAME} parity --workspace . --json`,
+    `  ${CLI_NAME} baton --to-project <repo> --summary "..." --json`,
     "",
   ].join("\n");
 }
@@ -113,6 +115,8 @@ export function runCli(
       return handleSummarizeCommand(rest, io, ctx);
     case "parity":
       return handleParityCommand(rest, io, ctx);
+    case "baton":
+      return handleBatonCommand(rest, io, ctx);
     default:
       break;
   }

@@ -27,14 +27,10 @@ export type ImplementedCommandName =
   | "sessions"
   | "inspect"
   | "summarize"
-  | "parity";
+  | "parity"
+  | "baton";
 
-export type PlannedCommandName =
-  | "baton"
-  | "telemetry"
-  | "steer"
-  | "mcp"
-  | "doctor";
+export type PlannedCommandName = "telemetry" | "steer" | "mcp" | "doctor";
 
 export interface CommandSpec<TName extends string = string> {
   readonly name: TName;
@@ -99,16 +95,16 @@ export const IMPLEMENTED_COMMAND_SPECS: readonly ImplementedCommandSpec[] =
       summary:
         "Compare skills and MCP configurations across Antigravity and OpenCode",
     }),
-  ]);
-
-export const PLANNED_COMMAND_SPECS: readonly PlannedCommandSpec[] =
-  Object.freeze([
     Object.freeze({
       name: "baton",
       phase: 2,
       summary:
-        "Export sanitized [CROSSTALK-V1] envelopes and inbound_<cid>.json",
+        "Build, write, and dispatch sanitized [CROSSTALK-V1] batons (dry-run default)",
     }),
+  ]);
+
+export const PLANNED_COMMAND_SPECS: readonly PlannedCommandSpec[] =
+  Object.freeze([
     Object.freeze({
       name: "telemetry",
       phase: 2,
