@@ -30,6 +30,7 @@ import {
   buildDispatchPlan,
   defaultCommandRunner,
   executeDispatch,
+  isRetryableOpenCodeError,
   parseOpenCodeRunNdjson,
 } from "../src/crosstalk/dispatch.ts";
 import type {
@@ -1432,6 +1433,482 @@ describe("agyis-occ baton CLI end-to-end (hermetic, mocked runner)", () => {
       expect(largeAgReport.dispatch.antigravity?.conversationId).toBe(
         "ag-cli-large-888",
       );
+    });
+  });
+});
+
+describe("OpenCode same-session continuation & opt-in model failover hot-swap", () => {
+  test("isRetryableOpenCodeError classifies transient rate/quota/free-limit errors vs non-retryable errors", () => {
+    // True cases: error types
+    expect(
+      isRetryableOpenCodeError(
+        {
+          sessionId: "ses_1",
+          assistantText: "",
+          toolUseCount: 0,
+          stepFinishCount: 0,
+          errorMessages: ["Free usage limit reached"],
+          errorTypes: ["provider.free-limit"],
+          errorStatuses: [429],
+          eventCount: 1,
+        },
+        "",
+        1,
+      ),
+    ).toBe(true);
+
+    // True cases: HTTP 429, 503, 529
+    for (const status of [429, 503, 529]) {
+      expect(
+        isRetryableOpenCodeError(
+          {
+            sessionId: null,
+            assistantText: "",
+            toolUseCount: 0,
+            stepFinishCount: 0,
+            errorMessages: ["Provider failure"],
+            errorTypes: [],
+            errorStatuses: [status],
+            eventCount: 1,
+          },
+          "",
+          1,
+        ),
+      ).toBe(true);
+    }
+
+    // True cases: message / stderr patterns
+    expect(
+      isRetryableOpenCodeError(
+        {
+          sessionId: null,
+          assistantText: "",
+          toolUseCount: 0,
+          stepFinishCount: 0,
+          errorMessages: ["RESOURCE_EXHAUSTED: quota exceeded"],
+          errorTypes: [],
+          errorStatuses: [],
+          eventCount: 1,
+        },
+        "",
+        1,
+      ),
+    ).toBe(true);
+    expect(
+      isRetryableOpenCodeError(undefined, "Free usage limit reached", 1),
+    ).toBe(true);
+
+    // False cases: exit 0 even with error text, 401 Unauthorized, 404 model not found, 400
+    expect(
+      isRetryableOpenCodeError(
+        {
+          sessionId: "ses_ok",
+          assistantText: "ok",
+          toolUseCount: 0,
+          stepFinishCount: 1,
+          errorMessages: ["Free usage limit reached"],
+          errorTypes: ["provider.free-limit"],
+          errorStatuses: [429],
+          eventCount: 2,
+        },
+        "429",
+        0,
+      ),
+    ).toBe(false);
+
+    expect(
+      isRetryableOpenCodeError(
+        {
+          sessionId: null,
+          assistantText: "",
+          toolUseCount: 0,
+          stepFinishCount: 0,
+          errorMessages: ["401 Unauthorized: invalid API key"],
+          errorTypes: ["provider.auth"],
+          errorStatuses: [401],
+          eventCount: 1,
+        },
+        "",
+        1,
+      ),
+    ).toBe(false);
+
+    expect(
+      isRetryableOpenCodeError(
+        {
+          sessionId: null,
+          assistantText: "",
+          toolUseCount: 0,
+          stepFinishCount: 0,
+          errorMessages: ["404 model not found"],
+          errorTypes: ["provider.not-found"],
+          errorStatuses: [404],
+          eventCount: 1,
+        },
+        "",
+        1,
+      ),
+    ).toBe(false);
+  });
+
+  test("automatically hot-swaps to --fallback-model on provider.free-limit 429 and returns winning session", () => {
+    withTempDir((ws) => {
+      const calls: CommandRunnerInput[] = [];
+      const capture = createCaptureIo();
+
+      const code = runCli(
+        [
+          "baton",
+          "--target",
+          "opencode",
+          "--to-project",
+          "peer-repo",
+          "--title",
+          "Failover Hot-Swap Check",
+          "--summary",
+          "Verify automatic hot-swap on free-limit 429",
+          "--model",
+          "opencode/deepseek-v4.1-flash-free",
+          "--fallback-model",
+          "tokenharbor/deepseek-v4.1-flash:free",
+          "--fallback-model",
+          "opencode/deepseek-v4.1-flash-free",
+          "--send",
+          "--json",
+        ],
+        capture.io,
+        {
+          cwd: ws,
+          homeDir: SYNTHETIC_HOME_DIR,
+          env: {},
+          commandRunner: (input) => {
+            calls.push(input);
+            if (calls.length === 1) {
+              return {
+                exitCode: 1,
+                stdout: JSON.stringify({
+                  type: "error",
+                  sessionID: "ses_failed_empty_1",
+                  error: {
+                    type: "provider.free-limit",
+                    status: 429,
+                    message: "Free usage limit reached for free tier model",
+                  },
+                }),
+                stderr: "",
+              };
+            }
+            return {
+              exitCode: 0,
+              stdout: [
+                JSON.stringify({
+                  type: "step_start",
+                  sessionID: "ses_hot_swap_winner_2",
+                }),
+                JSON.stringify({
+                  type: "text",
+                  sessionID: "ses_hot_swap_winner_2",
+                  part: { text: "Completed via fallback provider cleanly." },
+                }),
+                JSON.stringify({
+                  type: "step_finish",
+                  sessionID: "ses_hot_swap_winner_2",
+                }),
+              ].join("\n"),
+              stderr: "",
+            };
+          },
+        },
+      );
+
+      expect(code).toBe(0);
+      expect(capture.getStderr()).toBe("");
+      expect(calls).toHaveLength(2);
+      expect(calls[0]?.args).toContain("opencode/deepseek-v4.1-flash-free");
+      expect(calls[0]?.args).not.toContain("--session");
+      expect(calls[1]?.args).toContain("tokenharbor/deepseek-v4.1-flash:free");
+      expect(calls[1]?.args).not.toContain("--session");
+
+      const report = JSON.parse(capture.getStdout()) as BatonCommandReport;
+      expect(report.ok).toBe(true);
+      expect(report.conversationId).toBe("ses_hot_swap_winner_2");
+      expect(report.dispatch.selectedModel).toBe(
+        "tokenharbor/deepseek-v4.1-flash:free",
+      );
+      expect(report.dispatch.attempts).toHaveLength(2);
+      expect(report.dispatch.attempts?.[0]).toEqual({
+        attempt: 1,
+        model: "opencode/deepseek-v4.1-flash-free",
+        exitCode: 1,
+        sessionId: "ses_failed_empty_1",
+        retryableError: true,
+        errorSummary: "Free usage limit reached for free tier model",
+      });
+      expect(report.dispatch.attempts?.[1]).toEqual({
+        attempt: 2,
+        model: "tokenharbor/deepseek-v4.1-flash:free",
+        exitCode: 0,
+        sessionId: "ses_hot_swap_winner_2",
+        retryableError: false,
+        errorSummary: null,
+      });
+      expect(report.dispatch.opencode?.sessionId).toBe("ses_hot_swap_winner_2");
+      expect(report.dispatch.opencode?.assistantText).toBe(
+        "Completed via fallback provider cleanly.",
+      );
+      expect(report.dispatch.plan.fallbackModels).toEqual([
+        "tokenharbor/deepseek-v4.1-flash:free",
+      ]);
+    });
+  });
+
+  test("stops immediately without calling fallback on non-retryable 401 auth error", () => {
+    withTempDir((ws) => {
+      const calls: CommandRunnerInput[] = [];
+      const capture = createCaptureIo();
+
+      const code = runCli(
+        [
+          "baton",
+          "--target",
+          "opencode",
+          "--to-project",
+          "peer-repo",
+          "--summary",
+          "Verify non-retryable stops early",
+          "--model",
+          "provider/primary",
+          "--fallback-model",
+          "provider/backup",
+          "--send",
+          "--json",
+        ],
+        capture.io,
+        {
+          cwd: ws,
+          homeDir: SYNTHETIC_HOME_DIR,
+          env: {},
+          commandRunner: (input) => {
+            calls.push(input);
+            return {
+              exitCode: 1,
+              stdout: JSON.stringify({
+                type: "error",
+                sessionID: "ses_auth_err",
+                error: {
+                  type: "provider.auth",
+                  status: 401,
+                  message: "Invalid API key for provider",
+                },
+              }),
+              stderr: "",
+            };
+          },
+        },
+      );
+
+      expect(code).toBe(1);
+      expect(calls).toHaveLength(1);
+
+      const report = JSON.parse(capture.getStdout()) as BatonCommandReport;
+      expect(report.ok).toBe(false);
+      expect(report.dispatch.selectedModel).toBeNull();
+      expect(report.dispatch.attempts).toHaveLength(1);
+      expect(report.dispatch.attempts?.[0]?.retryableError).toBe(false);
+      expect(report.dispatch.opencode?.errorTypes).toEqual(["provider.auth"]);
+      expect(report.dispatch.opencode?.errorStatuses).toEqual([401]);
+    });
+  });
+
+  test("same-session continuation omits --title and preserves --session across hot-swap failover attempts", () => {
+    withTempDir((ws) => {
+      const calls: CommandRunnerInput[] = [];
+      const capture = createCaptureIo();
+
+      const code = runCli(
+        [
+          "baton",
+          "--target",
+          "opencode",
+          "--to-cid",
+          "ses_existing123",
+          "--intent",
+          "steer",
+          "--title",
+          "Should Be Omitted On Existing Session",
+          "--summary",
+          "Continue same OpenCode session with failover",
+          "--model",
+          "m1",
+          "--fallback-model",
+          "m2",
+          "--send",
+          "--json",
+        ],
+        capture.io,
+        {
+          cwd: ws,
+          homeDir: SYNTHETIC_HOME_DIR,
+          env: {},
+          commandRunner: (input) => {
+            calls.push(input);
+            if (calls.length === 1) {
+              return {
+                exitCode: 1,
+                stdout: JSON.stringify({
+                  type: "error",
+                  sessionID: "ses_existing123",
+                  error: {
+                    type: "provider.rate-limit",
+                    status: 429,
+                    message: "Rate limit exceeded",
+                  },
+                }),
+                stderr: "",
+              };
+            }
+            return {
+              exitCode: 0,
+              stdout: [
+                JSON.stringify({
+                  type: "text",
+                  sessionID: "ses_existing123",
+                  part: { text: "Continued exact same session on m2." },
+                }),
+                JSON.stringify({
+                  type: "step_finish",
+                  sessionID: "ses_existing123",
+                }),
+              ].join("\n"),
+              stderr: "",
+            };
+          },
+        },
+      );
+
+      expect(code).toBe(0);
+      expect(calls).toHaveLength(2);
+      expect(calls[0]?.args).toEqual([
+        "run",
+        "--format",
+        "json",
+        "--model",
+        "m1",
+        "--session",
+        "ses_existing123",
+      ]);
+      expect(calls[0]?.args).not.toContain("--title");
+      expect(calls[1]?.args).toEqual([
+        "run",
+        "--format",
+        "json",
+        "--model",
+        "m2",
+        "--session",
+        "ses_existing123",
+      ]);
+      expect(calls[1]?.args).not.toContain("--title");
+
+      const report = JSON.parse(capture.getStdout()) as BatonCommandReport;
+      expect(report.conversationId).toBe("ses_existing123");
+      expect(report.dispatch.selectedModel).toBe("m2");
+      expect(report.dispatch.attempts).toHaveLength(2);
+    });
+  });
+
+  test("dry-run with --fallback-model performs zero runner calls and exposes fallbackModels, while >8 fallbacks or dirtyroom fail cleanly", () => {
+    withTempDir((ws) => {
+      let runnerCalls = 0;
+      const dryIo = createCaptureIo();
+      const dryCode = runCli(
+        [
+          "baton",
+          "--target",
+          "opencode",
+          "--to-project",
+          "peer-repo",
+          "--summary",
+          "Dry run with fallback preview",
+          "--model",
+          "m0",
+          "--fallback-model",
+          "m1,m2",
+          "--fallback-model",
+          "m3",
+          "--json",
+        ],
+        dryIo.io,
+        {
+          cwd: ws,
+          homeDir: SYNTHETIC_HOME_DIR,
+          env: {},
+          commandRunner: () => {
+            runnerCalls += 1;
+            return { exitCode: 0, stdout: "", stderr: "" };
+          },
+        },
+      );
+
+      expect(dryCode).toBe(0);
+      expect(runnerCalls).toBe(0);
+      const dryReport = JSON.parse(dryIo.getStdout()) as BatonCommandReport;
+      expect(dryReport.dispatch.executed).toBe(false);
+      expect(dryReport.dispatch.plan.fallbackModels).toEqual(["m1", "m2", "m3"]);
+
+      // Excess fallback models (> 8) rejected with exit 2
+      const tooManyIo = createCaptureIo();
+      const tooManyCode = runCli(
+        [
+          "baton",
+          "--to-project",
+          "peer-repo",
+          "--summary",
+          "Too many fallbacks",
+          "--fallback-model",
+          "m1,m2,m3,m4,m5,m6,m7,m8,m9",
+        ],
+        tooManyIo.io,
+        { cwd: ws, homeDir: SYNTHETIC_HOME_DIR, env: {} },
+      );
+      expect(tooManyCode).toBe(2);
+      expect(tooManyIo.getStderr()).toContain("Too many fallback models");
+
+      // Empty CSV fallback rejected with exit 2
+      const emptyFallbackIo = createCaptureIo();
+      expect(
+        runCli(
+          [
+            "baton",
+            "--to-project",
+            "peer-repo",
+            "--summary",
+            "Empty fallback",
+            "--fallback-model",
+            " , ",
+          ],
+          emptyFallbackIo.io,
+          { cwd: ws, homeDir: SYNTHETIC_HOME_DIR, env: {} },
+        ),
+      ).toBe(2);
+
+      // Blocked .dirtyroom reference in fallback model rejected with exit 1
+      const dirtyFallbackIo = createCaptureIo();
+      expect(
+        runCli(
+          [
+            "baton",
+            "--to-project",
+            "peer-repo",
+            "--summary",
+            "Dirty fallback",
+            "--fallback-model",
+            ".dirtyroom/model",
+          ],
+          dirtyFallbackIo.io,
+          { cwd: ws, homeDir: SYNTHETIC_HOME_DIR, env: {} },
+        ),
+      ).toBe(1);
+      expect(dirtyFallbackIo.getStderr()).toContain("blocked reference");
     });
   });
 });

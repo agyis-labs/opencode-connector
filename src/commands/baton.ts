@@ -8,8 +8,10 @@ import {
 } from "../crosstalk/baton.ts";
 import {
   DEFAULT_DISPATCH_TIMEOUT_MS,
+  MAX_FALLBACK_MODELS,
   buildDispatchPlan,
   executeDispatch,
+  normalizeFallbackModels,
 } from "../crosstalk/dispatch.ts";
 import { CLI_NAME } from "../manifest.ts";
 import { OpenCodeRepository } from "../opencode/repository.ts";
@@ -94,6 +96,7 @@ function formatBatonHelp(): string {
     "",
     "Dispatch & Ledger Persistence Options:",
     "  --model <provider/model>         OpenCode model override (with --target opencode)",
+    `  --fallback-model <provider/model>  Opt-in failover model(s) on transient OpenCode errors (repeatable/CSV, max ${MAX_FALLBACK_MODELS})`,
     "  --agent <name>                   OpenCode agent override (with --target opencode)",
     "  --auto                           Opt-in auto-approve for opencode run (default: false)",
     `  --timeout-ms <ms>                Subprocess timeout in ms (default: ${DEFAULT_DISPATCH_TIMEOUT_MS})`,
@@ -223,6 +226,13 @@ function sanitizeDispatchForOutput(
     ...result.plan,
     cwd: sanitizeDisplayPath(result.plan.cwd, homeDir),
     args: result.plan.args.map((arg) => sanitizeDisplayPath(arg, homeDir)),
+    ...(result.plan.fallbackModels !== undefined
+      ? {
+          fallbackModels: result.plan.fallbackModels.map((model) =>
+            sanitizeDisplayPath(model, homeDir),
+          ),
+        }
+      : {}),
   };
   return {
     ...result,
@@ -241,12 +251,41 @@ function formatBatonText(report: BatonCommandReport): string {
     `CWD: ${report.dispatch.plan.cwd}`,
   ];
 
+  if (
+    report.dispatch.plan.fallbackModels !== undefined &&
+    report.dispatch.plan.fallbackModels.length > 0
+  ) {
+    lines.push(
+      `Fallback Models: ${report.dispatch.plan.fallbackModels.join(", ")}`,
+    );
+  }
+
   if (report.hydratedFromSession !== undefined) {
     lines.push(`Hydrated From Session: ${report.hydratedFromSession}`);
   }
 
   if (report.dispatch.executed) {
     lines.push(`Dispatch Exit Code: ${String(report.dispatch.exitCode)}`);
+    if (
+      report.dispatch.selectedModel !== undefined &&
+      report.dispatch.selectedModel !== null
+    ) {
+      lines.push(`Selected Model: ${report.dispatch.selectedModel}`);
+    }
+    if (
+      report.dispatch.attempts !== undefined &&
+      report.dispatch.attempts.length > 1
+    ) {
+      const attemptSummary = report.dispatch.attempts
+        .map(
+          (item) =>
+            `#${item.attempt} ${item.model ?? "(default)"} -> exit ${item.exitCode}${item.retryableError ? " [retryable]" : ""}`,
+        )
+        .join("; ");
+      lines.push(
+        `Attempts (${report.dispatch.attempts.length}): ${attemptSummary}`,
+      );
+    }
     if (report.dispatch.opencode !== undefined) {
       lines.push(
         `OpenCode Result: sessionId=${report.dispatch.opencode.sessionId ?? "none"}, events=${report.dispatch.opencode.eventCount}, tools=${report.dispatch.opencode.toolUseCount}, steps=${report.dispatch.opencode.stepFinishCount}`,
@@ -315,7 +354,7 @@ export function handleBatonCommand(
       "--agent",
       "--timeout-ms",
     ],
-    multiValueFlags: ["--artifact"],
+    multiValueFlags: ["--artifact", "--fallback-model"],
     maxPositionals: 0,
   });
 
@@ -474,6 +513,85 @@ export function handleBatonCommand(
     }
   }
 
+  let sanitizedModel: string | null = null;
+  const rawModel = values.get("--model");
+  if (rawModel !== undefined) {
+    const modelNormalized = rawModel.replace(/[\r\n]+/g, " ").trim();
+    if (modelNormalized.length === 0) {
+      io.stderr('Error: Option "--model" requires a non-empty value.\n');
+      return 2;
+    }
+    const modelRedacted = redactText(modelNormalized, {
+      ...redactionOptions,
+      failOnBlocked: false,
+    });
+    if (
+      modelRedacted.stats.dirtyroomDetected ||
+      modelRedacted.stats.hasBlockedRefs
+    ) {
+      io.stderr(
+        `Error: Option "--model" contains blocked reference(s): ${modelRedacted.stats.blockedCategories.join(", ") || "blocked"}.\n`,
+      );
+      return 1;
+    }
+    sanitizedModel = modelRedacted.value.replace(/[\r\n]+/g, " ").trim();
+  }
+
+  let sanitizedFallbackModels: readonly string[] = [];
+  const rawFallbackEntries = multiValues.get("--fallback-model");
+  if (rawFallbackEntries !== undefined) {
+    const parsedFallbacks: string[] = [];
+    for (const rawEntry of rawFallbackEntries) {
+      const parts = parseCsvList(rawEntry);
+      if (parts.length === 0) {
+        io.stderr(
+          'Error: Option "--fallback-model" requires at least one non-empty model identifier.\n',
+        );
+        return 2;
+      }
+      for (const part of parts) {
+        const singleLine = part.replace(/[\r\n]+/g, " ").trim();
+        if (singleLine.length === 0) {
+          io.stderr(
+            'Error: Option "--fallback-model" requires non-empty model identifiers.\n',
+          );
+          return 2;
+        }
+        const redacted = redactText(singleLine, {
+          ...redactionOptions,
+          failOnBlocked: false,
+        });
+        if (
+          redacted.stats.dirtyroomDetected ||
+          redacted.stats.hasBlockedRefs
+        ) {
+          io.stderr(
+            `Error: Option "--fallback-model" contains blocked reference(s): ${redacted.stats.blockedCategories.join(", ") || "blocked"}.\n`,
+          );
+          return 1;
+        }
+        const cleaned = redacted.value.replace(/[\r\n]+/g, " ").trim();
+        if (cleaned.length === 0) {
+          io.stderr(
+            'Error: Option "--fallback-model" requires non-empty model identifiers.\n',
+          );
+          return 2;
+        }
+        parsedFallbacks.push(cleaned);
+      }
+    }
+
+    try {
+      sanitizedFallbackModels = normalizeFallbackModels(
+        parsedFallbacks,
+        sanitizedModel,
+      );
+    } catch (error) {
+      io.stderr(`Error: ${formatSafeCommandError(error, redactionOptions)}\n`);
+      return 2;
+    }
+  }
+
   let hydratedSummary: string | undefined;
   let hydratedTitle: string | null = null;
   let hydratedProject: string | null = null;
@@ -562,7 +680,8 @@ export function handleBatonCommand(
       roleHint: built.inboundRecord.role_hint,
       groupId: built.inboundRecord.group_id,
       strict: built.redaction.strict,
-      model: values.get("--model") ?? null,
+      model: sanitizedModel,
+      fallbackModels: sanitizedFallbackModels,
       agent: values.get("--agent") ?? null,
       autoApprove,
       dryRun,

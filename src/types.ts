@@ -615,6 +615,7 @@ export interface CrosstalkDispatchPlan {
   readonly stdin: string | null;
   readonly dryRun: boolean;
   readonly timeoutMs: number;
+  readonly fallbackModels?: readonly string[] | undefined;
 }
 
 export interface OpenCodeRunSummary {
@@ -623,11 +624,22 @@ export interface OpenCodeRunSummary {
   readonly toolUseCount: number;
   readonly stepFinishCount: number;
   readonly errorMessages: readonly string[];
+  readonly errorTypes?: readonly string[] | undefined;
+  readonly errorStatuses?: readonly number[] | undefined;
   readonly eventCount: number;
 }
 
 export interface AntigravityDispatchSummary {
   readonly conversationId: string | null;
+}
+
+export interface CrosstalkDispatchAttempt {
+  readonly attempt: number;
+  readonly model: string | null;
+  readonly exitCode: number;
+  readonly sessionId: string | null;
+  readonly retryableError: boolean;
+  readonly errorSummary: string | null;
 }
 
 export interface CrosstalkDispatchResult {
@@ -636,6 +648,8 @@ export interface CrosstalkDispatchResult {
   readonly plan: CrosstalkDispatchPlan;
   readonly opencode?: OpenCodeRunSummary | undefined;
   readonly antigravity?: AntigravityDispatchSummary | undefined;
+  readonly selectedModel?: string | null | undefined;
+  readonly attempts?: readonly CrosstalkDispatchAttempt[] | undefined;
   readonly stdoutPreview?: string | undefined;
   readonly stderrPreview?: string | undefined;
 }

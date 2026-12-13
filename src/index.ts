@@ -95,10 +95,13 @@ export {
 
 export {
   DEFAULT_DISPATCH_TIMEOUT_MS,
+  MAX_FALLBACK_MODELS,
   buildDispatchPlan,
   defaultCommandRunner,
   executeDispatch,
   extractAntigravityConversationId,
+  isRetryableOpenCodeError,
+  normalizeFallbackModels,
   parseOpenCodeRunNdjson,
   type BuildDispatchPlanOptions,
   type ExecuteDispatchOptions,
@@ -121,6 +124,7 @@ export type {
   CrosstalkBatonKind,
   CrosstalkBatonLedgerRecord,
   CrosstalkBatonRedactionSummary,
+  CrosstalkDispatchAttempt,
   CrosstalkDispatchPlan,
   CrosstalkDispatchResult,
   CrosstalkEnvelopeInput,
