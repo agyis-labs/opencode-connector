@@ -43,16 +43,16 @@ function isStatusReport(value: unknown): value is StatusReport {
   return (
     record["ok"] === true &&
     (record["mode"] === "manifest" || record["mode"] === "status") &&
-    record["phase"] === 0 &&
-    record["readiness"] === "phase-0-scaffold" &&
-    record["hostDbAccessed"] === false &&
+    record["phase"] === 1 &&
+    record["readiness"] === "phase-1-readonly" &&
+    typeof record["hostDbAccessed"] === "boolean" &&
     typeof record["manifest"] === "object" &&
     record["manifest"] !== null
   );
 }
 
 describe("CONNECTOR_MANIFEST contract", () => {
-  test("exposes locked Phase 0 metadata and frozen immutability", () => {
+  test("exposes locked Phase 1 metadata and frozen immutability", () => {
     expect(PACKAGE_NAME).toBe("@agyis-labs/opencode-connector");
     expect(VERSION).toBe("0.1.0-alpha.0");
     expect(CLI_NAME).toBe("agyis-occ");
@@ -62,7 +62,7 @@ describe("CONNECTOR_MANIFEST contract", () => {
     expect(CONNECTOR_MANIFEST.cliName).toBe(CLI_NAME);
     expect(CONNECTOR_MANIFEST.version).toBe(VERSION);
     expect(CONNECTOR_MANIFEST.runtime).toBe("bun-first");
-    expect(CONNECTOR_MANIFEST.phase).toBe(0);
+    expect(CONNECTOR_MANIFEST.phase).toBe(1);
     expect(Object.isFrozen(CONNECTOR_MANIFEST)).toBe(true);
     expect(Object.isFrozen(CONNECTOR_MANIFEST.safetyInvariants)).toBe(true);
   });
@@ -74,12 +74,17 @@ describe("CONNECTOR_MANIFEST contract", () => {
       "sanctioned-steering",
       "stdio-mcp",
     ]);
-    expect(CONNECTOR_MANIFEST.implementedCommands).toEqual(["status"]);
-    expect(CONNECTOR_MANIFEST.plannedCommands).toEqual([
+    expect(CONNECTOR_MANIFEST.transports[0]?.status).toBe("implemented");
+    expect(CONNECTOR_MANIFEST.transports[1]?.status).toBe("planned");
+    expect(CONNECTOR_MANIFEST.transports[2]?.status).toBe("planned");
+    expect(CONNECTOR_MANIFEST.implementedCommands).toEqual([
+      "status",
       "sessions",
       "inspect",
       "summarize",
       "parity",
+    ]);
+    expect(CONNECTOR_MANIFEST.plannedCommands).toEqual([
       "baton",
       "telemetry",
       "steer",
@@ -120,25 +125,41 @@ describe("runCli in-process contract", () => {
       const code = runCli(argv, capture.io);
       expect(code).toBe(0);
       expect(capture.getStderr()).toBe("");
-      expect(capture.getStdout()).toContain("Phase 0 Commands (implemented):");
+      expect(capture.getStdout()).toContain("Phase 1 Commands (implemented):");
       expect(capture.getStdout()).toContain("status");
+      expect(capture.getStdout()).toContain("sessions");
+      expect(capture.getStdout()).toContain("inspect");
+      expect(capture.getStdout()).toContain("summarize");
+      expect(capture.getStdout()).toContain("parity");
       expect(capture.getStdout()).toContain("[planned");
       expect(capture.getStdout()).toContain("mcp");
     }
   });
 
-  test("status and status --manifest emit human-readable readiness without DB access", () => {
-    const basic = createCaptureIo();
-    expect(runCli(["status"], basic.io)).toBe(0);
-    expect(basic.getStderr()).toBe("");
-    expect(basic.getStdout()).toContain("Readiness: phase-0-scaffold");
-    expect(basic.getStdout()).toContain("Host DB Accessed: false");
+  test("status (isolated) and status --manifest emit human-readable readiness without live host DB access", () => {
+    const isolatedHome = mkdtempSync(join(tmpdir(), "agyis-occ-smoke-home-"));
+    try {
+      const basic = createCaptureIo();
+      expect(
+        runCli(["status"], basic.io, {
+          homeDir: isolatedHome,
+          env: {},
+          platform: "linux",
+        }),
+      ).toBe(0);
+      expect(basic.getStderr()).toBe("");
+      expect(basic.getStdout()).toContain("Readiness: phase-1-readonly");
+      expect(basic.getStdout()).toContain("Host DB Accessed: false");
+      expect(basic.getStdout()).toContain("OpenCode SQLite (Read-Only):");
 
-    const full = createCaptureIo();
-    expect(runCli(["status", "--manifest"], full.io)).toBe(0);
-    expect(full.getStderr()).toBe("");
-    expect(full.getStdout()).toContain("Transports:");
-    expect(full.getStdout()).toContain("Day-1 Safety Invariants:");
+      const full = createCaptureIo();
+      expect(runCli(["status", "--manifest"], full.io)).toBe(0);
+      expect(full.getStderr()).toBe("");
+      expect(full.getStdout()).toContain("Transports:");
+      expect(full.getStdout()).toContain("Day-1 Safety Invariants:");
+    } finally {
+      rmSync(isolatedHome, { recursive: true, force: true });
+    }
   });
 
   test("status --help and status -h print status usage", () => {
@@ -148,29 +169,41 @@ describe("runCli in-process contract", () => {
       expect(code).toBe(0);
       expect(capture.getStderr()).toBe("");
       expect(capture.getStdout()).toContain(
-        `Usage: ${CLI_NAME} status [--manifest] [--json]`,
+        `Usage: ${CLI_NAME} status [--manifest] [--db <path>] [--json]`,
       );
       expect(capture.getStdout()).toContain("--manifest");
+      expect(capture.getStdout()).toContain("--db");
       expect(capture.getStdout()).toContain("--json");
     }
   });
 
-  test("status --json emits valid structured StatusReport JSON with mode status", () => {
-    const capture = createCaptureIo();
-    const code = runCli(["status", "--json"], capture.io);
-    expect(code).toBe(0);
-    expect(capture.getStderr()).toBe("");
+  test("status --json emits valid structured StatusReport JSON with mode status in isolated env", () => {
+    const isolatedHome = mkdtempSync(join(tmpdir(), "agyis-occ-smoke-json-"));
+    try {
+      const capture = createCaptureIo();
+      const code = runCli(["status", "--json"], capture.io, {
+        homeDir: isolatedHome,
+        env: {},
+        platform: "linux",
+      });
+      expect(code).toBe(0);
+      expect(capture.getStderr()).toBe("");
 
-    const parsed: unknown = JSON.parse(capture.getStdout());
-    expect(isStatusReport(parsed)).toBe(true);
-    if (isStatusReport(parsed)) {
-      expect(parsed.mode).toBe("status");
-      expect(parsed.hostDbAccessed).toBe(false);
-      expect(parsed.manifest).toEqual(CONNECTOR_MANIFEST);
+      const parsed: unknown = JSON.parse(capture.getStdout());
+      expect(isStatusReport(parsed)).toBe(true);
+      if (isStatusReport(parsed)) {
+        expect(parsed.mode).toBe("status");
+        expect(parsed.hostDbAccessed).toBe(false);
+        expect(parsed.manifest).toEqual(CONNECTOR_MANIFEST);
+        expect(parsed.discovery?.db.exists).toBe(false);
+        expect(parsed.discovery?.db.readable).toBe(false);
+      }
+    } finally {
+      rmSync(isolatedHome, { recursive: true, force: true });
     }
   });
 
-  test("status --manifest --json emits valid structured StatusReport JSON", () => {
+  test("status --manifest --json emits valid structured StatusReport JSON with zero IO", () => {
     const capture = createCaptureIo();
     const code = runCli(["status", "--manifest", "--json"], capture.io);
     expect(code).toBe(0);
@@ -181,6 +214,7 @@ describe("runCli in-process contract", () => {
     if (isStatusReport(parsed)) {
       expect(parsed.mode).toBe("manifest");
       expect(parsed.hostDbAccessed).toBe(false);
+      expect(parsed.discovery).toBeUndefined();
       expect(parsed.manifest).toEqual(CONNECTOR_MANIFEST);
     }
   });
@@ -191,8 +225,11 @@ describe("runCli in-process contract", () => {
       ["--unknown-flag"],
       ["--version", "extra"],
       ["status", "--bad-flag"],
-      ["sessions"],
+      ["baton"],
+      ["telemetry"],
+      ["steer"],
       ["mcp"],
+      ["doctor"],
     ];
 
     for (const argv of invalidInvocations) {

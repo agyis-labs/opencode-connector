@@ -1,28 +1,22 @@
 #!/usr/bin/env bun
 
+import { handleInspectCommand } from "./commands/inspect.ts";
+import { handleParityCommand } from "./commands/parity.ts";
+import { handleSessionsCommand } from "./commands/sessions.ts";
+import { handleStatusCommand } from "./commands/status.ts";
+import { handleSummarizeCommand } from "./commands/summarize.ts";
 import {
   CLI_NAME,
-  CONNECTOR_MANIFEST,
+  IMPLEMENTED_COMMAND_SPECS,
   PACKAGE_NAME,
   PLANNED_COMMAND_SPECS,
   VERSION,
-  type ConnectorManifest,
   type PlannedCommandSpec,
-} from "./index.ts";
+} from "./manifest.ts";
+import type { StatusReport } from "./status/discovery.ts";
+import type { CliIo, CliRuntimeContext } from "./types.ts";
 
-export interface CliIo {
-  readonly stdout: (chunk: string) => void;
-  readonly stderr: (chunk: string) => void;
-}
-
-export interface StatusReport {
-  readonly ok: true;
-  readonly mode: "manifest" | "status";
-  readonly phase: 0;
-  readonly readiness: "phase-0-scaffold";
-  readonly hostDbAccessed: false;
-  readonly manifest: ConnectorManifest;
-}
+export type { CliIo, CliRuntimeContext, StatusReport };
 
 const DEFAULT_IO: CliIo = {
   stdout: (chunk: string): void => {
@@ -38,6 +32,10 @@ const PLANNED_COMMAND_MAP: ReadonlyMap<string, PlannedCommandSpec> = new Map(
 );
 
 function formatHelp(): string {
+  const implementedLines = IMPLEMENTED_COMMAND_SPECS.map(
+    (spec) => `  ${spec.name.padEnd(12)} ${spec.summary}`,
+  ).join("\n");
+
   const plannedLines = PLANNED_COMMAND_SPECS.map(
     (spec) =>
       `  ${spec.name.padEnd(12)} [planned · Phase ${spec.phase}] ${spec.summary}`,
@@ -52,111 +50,28 @@ function formatHelp(): string {
     `  ${CLI_NAME} --version | -v`,
     `  ${CLI_NAME} --help | -h`,
     "",
-    "Phase 0 Commands (implemented):",
-    "  status       Print connector manifest and Phase 0 readiness (zero host DB access)",
-    "               Options: --manifest, --json, --help",
+    "Phase 1 Commands (implemented):",
+    implementedLines,
     "",
-    "Planned Commands (Phases 1-4):",
+    "Planned Commands (Phases 2-4):",
     plannedLines,
     "",
     "Examples:",
     `  ${CLI_NAME} --version`,
     `  ${CLI_NAME} status --manifest --json`,
+    `  ${CLI_NAME} sessions --limit 10 --json`,
+    `  ${CLI_NAME} inspect <session-id> --json`,
+    `  ${CLI_NAME} summarize <session-id> --ndjson`,
+    `  ${CLI_NAME} parity --workspace . --json`,
     "",
   ].join("\n");
 }
 
-function formatStatusHelp(): string {
-  return [
-    `Usage: ${CLI_NAME} status [--manifest] [--json]`,
-    "",
-    "Prints ConnectorManifest metadata and Phase 0 readiness.",
-    "Phase 0 performs zero host SQLite or filesystem discovery.",
-    "",
-    "Options:",
-    "  --manifest   Include full transport and safety invariant manifest details",
-    "  --json       Emit structured JSON output",
-    "  --help, -h   Show this help message",
-    "",
-  ].join("\n");
-}
-
-function formatStatusText(report: StatusReport): string {
-  const { manifest } = report;
-  const lines: string[] = [
-    `${manifest.packageName} ${manifest.version} (${manifest.cliName})`,
-    `Connector: ${manifest.name} | Runtime: ${manifest.runtime} | Readiness: ${report.readiness}`,
-    `Host DB Accessed: ${String(report.hostDbAccessed)} (Phase 0 zero-IO mode)`,
-    `Implemented Commands: ${manifest.implementedCommands.join(", ")}`,
-    `Planned Commands: ${manifest.plannedCommands.join(", ")}`,
-  ];
-
-  if (report.mode === "manifest") {
-    lines.push("");
-    lines.push("Transports:");
-    for (const transport of manifest.transports) {
-      lines.push(
-        `  - ${transport.id} (${transport.mode}, ${transport.status}, Phase ${transport.targetPhase}): ${transport.primaryDriver}`,
-      );
-    }
-    lines.push("");
-    lines.push("Day-1 Safety Invariants:");
-    lines.push(
-      `  - SQLite Read-Only: ${String(manifest.safetyInvariants.sqliteReadOnly)} (PRAGMA query_only = ON, zero raw writes)`,
-    );
-    lines.push(
-      `  - Redaction Default ON: ${String(manifest.safetyInvariants.redactionDefaultOn)} (fail-closed, blocks .dirtyroom/ & secret files)`,
-    );
-    lines.push(
-      `  - Crosstalk Hop Ceiling: default ${manifest.safetyInvariants.crosstalkDefaultMaxHops}, hard max ${manifest.safetyInvariants.crosstalkMaxHops}`,
-    );
-    lines.push(
-      `  - Steering Dry-Run Default: ${String(manifest.safetyInvariants.dryRunDefaultForSteering)}`,
-    );
-  }
-
-  return `${lines.join("\n")}\n`;
-}
-
-function handleStatus(args: readonly string[], io: CliIo): number {
-  let manifestFlag = false;
-  let jsonFlag = false;
-
-  for (const arg of args) {
-    if (arg === "--manifest") {
-      manifestFlag = true;
-    } else if (arg === "--json") {
-      jsonFlag = true;
-    } else if (arg === "--help" || arg === "-h") {
-      io.stdout(formatStatusHelp());
-      return 0;
-    } else {
-      io.stderr(
-        `Error: Unknown option or argument "${arg}" for "status". Run "${CLI_NAME} status --help" for usage.\n`,
-      );
-      return 2;
-    }
-  }
-
-  const report: StatusReport = {
-    ok: true,
-    mode: manifestFlag ? "manifest" : "status",
-    phase: 0,
-    readiness: "phase-0-scaffold",
-    hostDbAccessed: false,
-    manifest: CONNECTOR_MANIFEST,
-  };
-
-  if (jsonFlag) {
-    io.stdout(`${JSON.stringify(report, null, 2)}\n`);
-    return 0;
-  }
-
-  io.stdout(formatStatusText(report));
-  return 0;
-}
-
-export function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): number {
+export function runCli(
+  argv: readonly string[],
+  io: CliIo = DEFAULT_IO,
+  ctx?: CliRuntimeContext,
+): number {
   const first = argv[0];
 
   if (first === undefined) {
@@ -186,8 +101,20 @@ export function runCli(argv: readonly string[], io: CliIo = DEFAULT_IO): number 
     return 0;
   }
 
-  if (first === "status") {
-    return handleStatus(argv.slice(1), io);
+  const rest = argv.slice(1);
+  switch (first) {
+    case "status":
+      return handleStatusCommand(rest, io, ctx);
+    case "sessions":
+      return handleSessionsCommand(rest, io, ctx);
+    case "inspect":
+      return handleInspectCommand(rest, io, ctx);
+    case "summarize":
+      return handleSummarizeCommand(rest, io, ctx);
+    case "parity":
+      return handleParityCommand(rest, io, ctx);
+    default:
+      break;
   }
 
   const planned = PLANNED_COMMAND_MAP.get(first);

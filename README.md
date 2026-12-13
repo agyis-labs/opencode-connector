@@ -2,8 +2,8 @@
 
 Active bidirectional connector bridging **OpenCode** and **Antigravity / `agyis-harness`** through a layered 3-surface transport: read-only SQLite discovery, sanctioned CLI & local Service API steering, and a dual-platform stdio MCP server.
 
-> **Status:** `0.1.0-alpha.0` — **Phase 0 (Foundation, Architecture & Governance Lock)**.  
-> The CLI skeleton, `ConnectorManifest` contract, ADRs, architecture specification, and hermetic Bun test suite are live. Phases 1–4 implement read-only SQLite discovery, `[CROSSTALK-V1]` batons, Audit Pipeline v2 telemetry, active steering, and stdio MCP.
+> **Status:** `0.1.0-alpha.0` — **Phase 1 (Read-Only OpenCode Discovery, Summarizer & Parity — implemented on `ag/phase-1-readonly`)**.  
+> Read-only SQLite discovery (`bun:sqlite` + `node:sqlite`), fail-closed secret/path redaction, compaction-segmented summarization, and cross-platform skill/MCP parity are implemented across `status`, `sessions`, `inspect`, `summarize`, and `parity`. Phases 2–4 add `[CROSSTALK-V1]` batons, Audit Pipeline v2 telemetry, active steering, and dual-platform stdio MCP.
 
 ---
 
@@ -54,27 +54,35 @@ See [`docs/architecture.md`](docs/architecture.md) and [`docs/decisions/README.m
 
 ## CLI Palette (`agyis-occ`)
 
-### Phase 0 — Implemented Now
+### Phase 1 — Implemented Now
 
 | Command | Description |
 | :--- | :--- |
 | `agyis-occ --version` / `-v` | Print package name and version (`@agyis-labs/opencode-connector 0.1.0-alpha.0`) |
 | `agyis-occ --help` / `-h` | Print CLI usage, implemented commands, and planned command roadmap |
-| `agyis-occ status [--manifest] [--json]` | Print `ConnectorManifest` and Phase 0 readiness (zero host DB access) |
+| `agyis-occ status [--manifest] [--db <path>] [--json]` | Inspect `ConnectorManifest`, read-only SQLite DB, and local `service.json` metadata (`--manifest` is zero-IO) |
+| `agyis-occ sessions [--db <path>] [--project <f>] [--worktree <f>] [--since <dur\|iso>] [--include-archived] [--limit <n>] [--json]` | List and filter OpenCode sessions via strictly read-only SQLite |
+| `agyis-occ inspect <session-id> [--db <path>] [--limit <n>] [--offset <n>] [--include-reasoning] [--json]` | Inspect redacted session messages, parts, tool calls, and worktree metadata |
+| `agyis-occ summarize <session-id> [--db <path>] [--segment <n>] [--ndjson] [--json]` | Generate compaction-segmented redacted session summaries with non-double-counted token accounting |
+| `agyis-occ parity [--workspace <path>] [--json]` | Compare skills and MCP server surfaces across Antigravity and OpenCode without leaking env values |
 
-### Phases 1–4 — Planned Commands
+### Phases 2–4 — Planned Commands
 
 | Phase | Command | Planned Capability |
 | :--- | :--- | :--- |
-| **Phase 1** | `agyis-occ sessions` | List and filter OpenCode sessions via read-only SQLite |
-| **Phase 1** | `agyis-occ inspect` | Inspect session messages, parts, worktree bindings, and metadata |
-| **Phase 1** | `agyis-occ summarize` | Generate compaction-segmented session summaries with redaction |
-| **Phase 1** | `agyis-occ parity` | Compare `~/.agents/skills/` and MCP tool surfaces across Antigravity & OpenCode |
 | **Phase 2** | `agyis-occ baton` | Export sanitized `[CROSSTALK-V1]` envelopes and write `inbound_<cid>.json` |
 | **Phase 2** | `agyis-occ telemetry` | Export Audit Pipeline v2 normalized JSONL (`sessions`, `steps`, `tool_calls`, `user_interventions`) |
 | **Phase 3** | `agyis-occ steer` | Bidirectional live steering via sanctioned `opencode run`/`api` & `agy`/`agyis crosstalk` (`--dry-run` default) |
 | **Phase 3** | `agyis-occ mcp` | Run dual-platform stdio MCP server for Antigravity and OpenCode |
 | **Phase 4** | `agyis-occ doctor` | Verify runtime, DB readability, service discovery, and dual-platform MCP wiring |
+
+### Environment Variables & Opt-In Live Smoke
+
+- **DB precedence**: `--db <path>` > `OPENCODE_DB_PATH` (connector override) > `OPENCODE_DB` (native OpenCode env; relative paths resolve against the OpenCode data directory, `:memory:` preserved) > `XDG_DATA_HOME/opencode/opencode.db` > platform default (`~/.local/share/opencode/opencode.db` on Linux).
+- **Opt-in live read-only smoke**: `bun test` is 100% hermetic and never reads host databases or configs. To run an opt-in read-only smoke check against local host surfaces with leak assertions, run:
+  ```bash
+  OCC_LIVE_SMOKE=1 bun run scripts/live-smoke.ts
+  ```
 
 ---
 
@@ -115,8 +123,8 @@ Read [`docs/dual-platform-workflow.md`](docs/dual-platform-workflow.md) for the 
 
 | Phase | Focus | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Foundation, Architecture, ADRs, Dual-Platform Rules & Green Bun Skeleton | **In Progress (Scaffolded)** |
-| **Phase 1** | Read-Only OpenCode SQLite Discovery, Compaction Summarizer & Parity | Planned |
+| **Phase 0** | Foundation, Architecture, ADRs, Dual-Platform Rules & Green Bun Skeleton | **Complete (`d0dc39b`)** |
+| **Phase 1** | Read-Only OpenCode SQLite Discovery, Compaction Summarizer & Parity | **In Progress (`ag/phase-1-readonly`)** |
 | **Phase 2** | `[CROSSTALK-V1]` Batons, Audit Pipeline v2 JSONL & Fitness/Matrix CI Graduation | Planned |
 | **Phase 3** | Active Bidirectional Steering (`opencode`/`agy`) & Dual-Platform Stdio MCP | Planned |
 | **Phase 4** | Standalone Binary Packaging, `doctor` Diagnostics & Upstream Cohesion Docs | Planned |

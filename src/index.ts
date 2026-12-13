@@ -1,160 +1,132 @@
-export const PACKAGE_NAME = "@agyis-labs/opencode-connector" as const;
-export const VERSION = "0.1.0-alpha.0" as const;
-export const CLI_NAME = "agyis-occ" as const;
+export {
+  CLI_NAME,
+  CONNECTOR_MANIFEST,
+  IMPLEMENTED_COMMAND_SPECS,
+  PACKAGE_NAME,
+  PLANNED_COMMAND_SPECS,
+  VERSION,
+  type CommandSpec,
+  type ConnectorManifest,
+  type FeatureStatus,
+  type ImplementedCommandName,
+  type ImplementedCommandSpec,
+  type PlannedCommandName,
+  type PlannedCommandSpec,
+  type SafetyInvariants,
+  type TransportSurface,
+  type TransportSurfaceId,
+  type TransportSurfaceMode,
+} from "./manifest.ts";
 
-export type TransportSurfaceId =
-  | "sqlite-readonly"
-  | "sanctioned-steering"
-  | "stdio-mcp";
+export { resolveConnectorPaths } from "./paths.ts";
 
-export type TransportSurfaceMode =
-  | "read-only"
-  | "sanctioned-active"
-  | "bidirectional-rpc";
+export {
+  RedactionError,
+  checkArtifactPath,
+  createEmptyRedactionStats,
+  mergeRedactionStats,
+  redactText,
+  redactUnknown,
+} from "./redaction.ts";
 
-export type FeatureStatus = "implemented" | "planned";
+export {
+  SqliteNotFoundError,
+  SqliteReadOnlyError,
+  openBunReadOnlyDatabase,
+  openReadOnlyDatabase,
+  openReadOnlyDatabaseSync,
+  type OpenReadOnlyDatabaseOptions,
+} from "./sqlite/adapter.ts";
 
-export interface TransportSurface {
-  readonly id: TransportSurfaceId;
-  readonly mode: TransportSurfaceMode;
-  readonly primaryDriver: string;
-  readonly status: FeatureStatus;
-  readonly targetPhase: number;
-}
+export {
+  ALLOWED_CORE_TABLES,
+  SENSITIVE_EXCLUDED_TABLES,
+  getTableColumns,
+  hasColumn,
+  hasTable,
+  probeSchemaCapabilities,
+  type AllowedCoreTable,
+} from "./sqlite/schema.ts";
 
-export type ImplementedCommandName = "status";
+export {
+  OpenCodeRepository,
+  redactProject,
+  redactSessionDetail,
+  redactSessionSummary,
+  redactWorktree,
+} from "./opencode/repository.ts";
 
-export type PlannedCommandName =
-  | "sessions"
-  | "inspect"
-  | "summarize"
-  | "parity"
-  | "baton"
-  | "telemetry"
-  | "steer"
-  | "mcp"
-  | "doctor";
+export {
+  streamSummarySegments,
+  summarizeSession,
+} from "./opencode/summarize.ts";
 
-export interface PlannedCommandSpec {
-  readonly name: PlannedCommandName;
-  readonly phase: number;
-  readonly summary: string;
-}
+export {
+  inspectParity,
+  stripJsonCommentsAndTrailingCommas,
+} from "./parity/inspector.ts";
 
-export interface SafetyInvariants {
-  readonly sqliteReadOnly: true;
-  readonly pragmaQueryOnly: true;
-  readonly zeroRawSqliteWrites: true;
-  readonly redactionDefaultOn: true;
-  readonly failClosedRedaction: true;
-  readonly blockDirtyroomAndSecrets: true;
-  readonly crosstalkDefaultMaxHops: 2;
-  readonly crosstalkMaxHops: 3;
-  readonly dryRunDefaultForSteering: true;
-}
+export {
+  collectStatusReport,
+  type StatusDiscoveryOptions,
+  type StatusReport,
+} from "./status/discovery.ts";
 
-export interface ConnectorManifest {
-  readonly name: "opencode";
-  readonly packageName: typeof PACKAGE_NAME;
-  readonly cliName: typeof CLI_NAME;
-  readonly version: typeof VERSION;
-  readonly runtime: "bun-first";
-  readonly phase: 0;
-  readonly transports: readonly TransportSurface[];
-  readonly implementedCommands: readonly ImplementedCommandName[];
-  readonly plannedCommands: readonly PlannedCommandName[];
-  readonly safetyInvariants: SafetyInvariants;
-}
-
-export const PLANNED_COMMAND_SPECS: readonly PlannedCommandSpec[] = Object.freeze([
-  Object.freeze({
-    name: "sessions",
-    phase: 1,
-    summary: "List and filter OpenCode sessions via read-only SQLite",
-  }),
-  Object.freeze({
-    name: "inspect",
-    phase: 1,
-    summary: "Inspect session messages, parts, and worktree metadata",
-  }),
-  Object.freeze({
-    name: "summarize",
-    phase: 1,
-    summary: "Generate compaction-segmented redacted session summaries",
-  }),
-  Object.freeze({
-    name: "parity",
-    phase: 1,
-    summary: "Compare skills and MCP configurations across Antigravity and OpenCode",
-  }),
-  Object.freeze({
-    name: "baton",
-    phase: 2,
-    summary: "Export sanitized [CROSSTALK-V1] envelopes and inbound_<cid>.json",
-  }),
-  Object.freeze({
-    name: "telemetry",
-    phase: 2,
-    summary: "Export Audit Pipeline v2 normalized JSONL telemetry",
-  }),
-  Object.freeze({
-    name: "steer",
-    phase: 3,
-    summary: "Sanctioned bidirectional steering via opencode/agy CLIs (dry-run default)",
-  }),
-  Object.freeze({
-    name: "mcp",
-    phase: 3,
-    summary: "Run dual-platform stdio MCP server for Antigravity and OpenCode",
-  }),
-  Object.freeze({
-    name: "doctor",
-    phase: 4,
-    summary: "Audit runtime, read-only DB, local service, and MCP wiring",
-  }),
-]);
-
-export const CONNECTOR_MANIFEST: ConnectorManifest = Object.freeze({
-  name: "opencode",
-  packageName: PACKAGE_NAME,
-  cliName: CLI_NAME,
-  version: VERSION,
-  runtime: "bun-first",
-  phase: 0,
-  transports: Object.freeze([
-    Object.freeze({
-      id: "sqlite-readonly",
-      mode: "read-only",
-      primaryDriver: "bun:sqlite (node:sqlite secondary adapter)",
-      status: "planned",
-      targetPhase: 1,
-    }),
-    Object.freeze({
-      id: "sanctioned-steering",
-      mode: "sanctioned-active",
-      primaryDriver: "opencode CLI/local API + agy/agyis crosstalk CLI + atomic batons",
-      status: "planned",
-      targetPhase: 2,
-    }),
-    Object.freeze({
-      id: "stdio-mcp",
-      mode: "bidirectional-rpc",
-      primaryDriver: "stdio JSON-RPC MCP (agyis-occ mcp)",
-      status: "planned",
-      targetPhase: 3,
-    }),
-  ]),
-  implementedCommands: Object.freeze(["status"] as const),
-  plannedCommands: Object.freeze(PLANNED_COMMAND_SPECS.map((spec) => spec.name)),
-  safetyInvariants: Object.freeze({
-    sqliteReadOnly: true,
-    pragmaQueryOnly: true,
-    zeroRawSqliteWrites: true,
-    redactionDefaultOn: true,
-    failClosedRedaction: true,
-    blockDirtyroomAndSecrets: true,
-    crosstalkDefaultMaxHops: 2,
-    crosstalkMaxHops: 3,
-    dryRunDefaultForSteering: true,
-  }),
-});
+export type {
+  ArtifactPathCheck,
+  BlockedCategory,
+  CliIo,
+  CliRuntimeContext,
+  CompactionSegment,
+  ConfigServiceInfo,
+  CoreTableCounts,
+  DbDiscoveryInfo,
+  EnvMap,
+  LiveStatusDiscovery,
+  McpConfigCandidate,
+  McpMismatch,
+  McpMismatchKind,
+  McpParitySummary,
+  McpServerEntry,
+  OpenCodeDbSource,
+  OpenCodeFileAttachment,
+  OpenCodeMessage,
+  OpenCodeMessageType,
+  OpenCodePart,
+  OpenCodePartKind,
+  OpenCodeProject,
+  OpenCodeSessionDetail,
+  OpenCodeSessionSummary,
+  OpenCodeTokenUsage,
+  OpenCodeToolError,
+  OpenCodeToolInput,
+  OpenCodeToolState,
+  OpenCodeWorktree,
+  ParityInspectOptions,
+  ParityReport,
+  PathResolutionOptions,
+  PlatformKind,
+  ReadOnlyDatabase,
+  RedactionOptions,
+  RedactionResult,
+  RedactionStats,
+  ResolvedPaths,
+  SchemaCapabilities,
+  SchemaFlavor,
+  SchemaWarning,
+  ServiceDiscoveryInfo,
+  ServiceFileCandidate,
+  SessionInspectOptions,
+  SessionListFilter,
+  SessionSummaryReport,
+  SkillInventoryEntry,
+  SkillParitySummary,
+  SkillSourceKind,
+  SqlParam,
+  SqliteDriverKind,
+  StateServiceInfo,
+  SummarizeOptions,
+  TableSchemaInfo,
+  ToolCountEntry,
+  UsageTotals,
+} from "./types.ts";

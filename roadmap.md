@@ -8,8 +8,8 @@ This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Foundation, Architecture & Governance Lock | **In Progress (Scaffolded)** |
-| **Phase 1** | Read-Only OpenCode Discovery, Summarizer & Parity | Planned |
+| **Phase 0** | Foundation, Architecture & Governance Lock | **Complete (`d0dc39b`)** |
+| **Phase 1** | Read-Only OpenCode Discovery, Summarizer & Parity | **In Progress (Implemented on `ag/phase-1-readonly`; awaiting OpenCode cross-platform review)** |
 | **Phase 2** | Agyis Contract Bridges & Quality Gate Graduation | Planned |
 | **Phase 3** | Active Bidirectional Steering & Dual-Platform Stdio MCP | Planned |
 | **Phase 4** | Release Packaging & Modular Upstream Cohesion | Planned |
@@ -18,7 +18,7 @@ This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector
 
 ## Phase 0 — Foundation, Architecture & Governance Lock
 
-**Status:** In Progress (Scaffolded & Verified; ready for final Custodian Git commit & Antigravity project registration)
+**Status:** Complete (`main` @ `d0dc39b`; Antigravity project registered)
 
 ### Deliverables
 - [x] Repository scaffold with MIT license (`Copyright (c) 2026 Agyis Labs Contributors`) and `.gitignore` protecting local databases, scratchpads, `.dirtyroom/`, and secret files.
@@ -27,8 +27,8 @@ This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector
 - [x] Bun-first TypeScript package (`@agyis-labs/opencode-connector`, `0.1.0-alpha.0`, zero runtime dependencies, strict `tsconfig.json`).
 - [x] Minimal `agyis-occ` CLI (`--version`, `--help`, `status [--manifest] [--json]`) with `ConnectorManifest` exports and hermetic `bun test` smoke suite.
 - [x] Lightweight Ubuntu GitHub Actions CI (`.github/workflows/ci.yml`).
-- [ ] Local Git repository initialization and initial `main` commit (Custodian custody gate).
-- [ ] Antigravity workspace registration via `agyis project ensure` (Custodian custody gate).
+- [x] Local Git repository initialization and initial `main` commit (`d0dc39b`).
+- [x] Antigravity workspace registration via `agyis project ensure`.
 
 ### Exit Verification Gates
 - [x] `bun install` resolves cleanly with zero runtime dependencies (`@types/bun` and `typescript` dev-only).
@@ -37,35 +37,35 @@ This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector
 - [x] `bun run src/cli.ts --version` and `bun run src/cli.ts status --manifest --json` exit `0` and emit valid outputs.
 - [x] Zero personal usernames, host paths, or secrets anywhere in tracked files.
 - [x] Independent review clearance prior to initial `main` commit.
-- [ ] Clean local `main` commit and Antigravity project registration completed by Custodian.
+- [x] Clean local `main` commit (`d0dc39b`) and Antigravity project registration completed by Custodian.
 
 ---
 
 ## Phase 1 — Read-Only OpenCode Discovery, Summarizer & Parity
 
-**Status:** Planned
+**Status:** In Progress (Implemented on `ag/phase-1-readonly`; awaiting OpenCode cross-platform review)
 
 ### Entry Criteria
-- Phase 0 merged on `main` with passing CI.
+- [x] Phase 0 merged on `main` (`d0dc39b`) with passing CI.
 
 ### Deliverables
-- Schema-tolerant read-only SQLite driver (`bun:sqlite` primary, `node:sqlite` secondary adapter for Node `>= 22.5`) enforcing `readonly: true` and `PRAGMA query_only = ON`.
-- Dynamic schema capability introspection (`sqlite_master` + `PRAGMA table_info`) covering OpenCode `v2.5.1` tables (`project`, `session_v2`, `session_message`, `session_part`, `worktree`, `kv`) and graceful fallback on schema drift.
-- Cross-platform path discovery (`~/.local/share/opencode/opencode.db`, XDG overrides, `OPENCODE_DB_PATH`).
-- Fail-closed secret and host-path redaction engine (ON by default, with `.dirtyroom/` and `.env`/`.pem`/`.key` blocks).
-- CLI commands:
-  - `agyis-occ status` (extended with live read-only DB & local service discovery while preserving zero-IO `--manifest`).
-  - `agyis-occ sessions` (list, filter by project/worktree/recency, `--json`).
-  - `agyis-occ inspect <session-id>` (messages, parts, tool invocations, worktree metadata, redacted output).
-  - `agyis-occ summarize <session-id>` (compaction-segmented streaming summary).
-  - `agyis-occ parity` (compare `~/.agents/skills/` and MCP server surfaces between Antigravity and OpenCode).
-- Hermetic synthetic OpenCode `v2.5.1` SQLite fixtures in `tests/` plus opt-in live read-only smoke script.
+- [x] Schema-tolerant read-only SQLite driver (`bun:sqlite` primary, `node:sqlite` secondary adapter for Node `>= 22.5`) enforcing `readonly: true` and `PRAGMA query_only = ON`.
+- [x] Dynamic schema capability introspection (`sqlite_master` + `PRAGMA table_info`) covering OpenCode `v2.5.1` tables (`project`, `session_v2`, `session_message`, `session_part`, `worktree`, `kv`) and graceful fallback on schema drift (plus legacy `session`/`message`/`part` fallback and inline assistant `data.content` fallback).
+- [x] Cross-platform path discovery (`~/.local/share/opencode/opencode.db`, XDG overrides, native `OPENCODE_DB` relative-to-data-dir resolution, `OPENCODE_DB_PATH` override).
+- [x] Fail-closed secret and host-path redaction engine (ON by default, with `.dirtyroom/` and `.env`/`.pem`/`.key` blocks).
+- [x] CLI commands:
+  - [x] `agyis-occ status` (extended with live read-only DB & local service discovery while preserving zero-IO `--manifest`).
+  - [x] `agyis-occ sessions` (list, filter by project/worktree/recency, `--include-archived`, `--limit`, `--json`).
+  - [x] `agyis-occ inspect <session-id>` (messages, parts, tool invocations, worktree metadata, `--offset`, `--limit`, `--include-reasoning`, redacted output).
+  - [x] `agyis-occ summarize <session-id>` (compaction-segmented streaming summary with `--ndjson`, `--segment`, non-double-counted token accounting, and `keepID` window metrics).
+  - [x] `agyis-occ parity` (compare shared/Antigravity/OpenCode skills and MCP server surfaces without leaking env values or auth headers).
+- [x] Hermetic synthetic OpenCode `v2.5.1` SQLite fixtures in `tests/` plus opt-in live read-only smoke script (`scripts/live-smoke.ts`, gated by `OCC_LIVE_SMOKE=1`).
 
 ### Exit Verification Gates
-- `bun run typecheck` and `bun test` pass with synthetic SQLite fixtures (zero host DB access in default test runs).
-- Explicit write-attempt test proves SQLite driver rejects mutations (`PRAGMA query_only = ON`).
-- Redaction test suite verifies secret scrubbing, path anonymization, and `.dirtyroom/` hard blocks.
-- Cross-platform verification (`ag/*` authored -> OpenCode verified, or `oc/*` authored -> Antigravity verified).
+- [x] `bun run typecheck` and `bun test` pass with synthetic SQLite fixtures (zero host DB access in default test runs).
+- [x] Explicit write-attempt test proves SQLite driver rejects mutations (`PRAGMA query_only = ON`).
+- [x] Redaction test suite verifies secret scrubbing, path anonymization, and `.dirtyroom/` hard blocks.
+- [ ] Cross-platform verification (`ag/*` authored -> OpenCode verified before merging to `main`).
 
 ---
 
