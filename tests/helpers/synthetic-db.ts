@@ -254,7 +254,11 @@ export function createSyntheticV251Db(rootDir: string): SyntheticDbFixture {
       5000,
       1200,
       "build",
-      "anthropic/claude-sonnet-4",
+      JSON.stringify({
+        id: "claude-sonnet-4",
+        providerID: "anthropic",
+        variant: "default",
+      }),
       1770000100000,
       1770000300000,
       1770000300000,
@@ -299,7 +303,11 @@ export function createSyntheticV251Db(rootDir: string): SyntheticDbFixture {
       0,
       0,
       "plan",
-      "openai/gpt-5",
+      JSON.stringify({
+        id: "gpt-4.1",
+        providerID: "openai",
+        variant: "default",
+      }),
       1770000150000,
       1770000200000,
       1770000200000,
@@ -344,7 +352,11 @@ export function createSyntheticV251Db(rootDir: string): SyntheticDbFixture {
       300,
       50,
       "build",
-      "anthropic/claude-sonnet-4",
+      JSON.stringify({
+        id: "claude-sonnet-4",
+        providerID: "anthropic",
+        variant: "default",
+      }),
       1770000120000,
       1770000180000,
       1770000180000,
@@ -415,7 +427,11 @@ export function createSyntheticV251Db(rootDir: string): SyntheticDbFixture {
       1770000103000,
       JSON.stringify({
         agent: "build",
-        model: { providerID: "anthropic", modelID: "claude-sonnet-4" },
+        model: {
+          id: "claude-sonnet-4",
+          providerID: "anthropic",
+          variant: "default",
+        },
         finish: "stop",
         cost: 0.08,
         tokens: {
@@ -454,7 +470,11 @@ export function createSyntheticV251Db(rootDir: string): SyntheticDbFixture {
         skills: [{ name: "psl-stack-typescript" }],
         metadata: {
           agent: "build",
-          model: "anthropic/claude-sonnet-4",
+          model: {
+            providerID: "anthropic",
+            modelID: "claude-sonnet-4",
+            variant: "default",
+          },
         },
       }),
     );
@@ -470,6 +490,11 @@ export function createSyntheticV251Db(rootDir: string): SyntheticDbFixture {
         summary: `Compacted initial inspection of ${SYNTHETIC_WORKSPACE_DIR}/src`,
         reason: "auto",
         status: "completed",
+        model: {
+          id: "claude-sonnet-4",
+          providerID: "anthropic",
+          variant: "default",
+        },
         cost: 0.015,
         tokens: { input: 2000, output: 400, reasoning: 0, cacheRead: 1000, cacheWrite: 200 },
         metadata: { keepID: "msg_02" },
@@ -538,6 +563,11 @@ export function createSyntheticV251Db(rootDir: string): SyntheticDbFixture {
         summary: "Compacted auth test verification phase",
         reason: "manual",
         status: "completed",
+        model: {
+          id: "openai/gpt-4.1",
+          providerID: "openai",
+          variant: "default",
+        },
         cost: 0.015,
         tokens: { input: 500, output: 200, reasoning: 0, cacheRead: 0, cacheWrite: 0 },
         metadata: { keepID: "msg_06" },
@@ -801,7 +831,11 @@ export function createSyntheticV251Db(rootDir: string): SyntheticDbFixture {
       1770000128000,
       JSON.stringify({
         agent: "build",
-        model: "anthropic/claude-sonnet-4",
+        model: {
+          id: "claude-sonnet-4",
+          providerID: "anthropic",
+          variant: "default",
+        },
         finish: "stop",
         cost: 0.03,
         tokens: { input: 1000, output: 300, reasoning: 100, cacheRead: 300, cacheWrite: 50 },

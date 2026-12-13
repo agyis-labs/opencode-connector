@@ -130,24 +130,60 @@ function normalizePartKind(rawType: string): OpenCodePartKind {
   return "unknown";
 }
 
-function formatModelValue(value: unknown): string | null {
-  if (typeof value === "string") {
-    return value.trim().length > 0 ? value : null;
+function readTrimmedString(value: unknown): string | null {
+  const raw = asString(value);
+  if (raw === null) {
+    return null;
   }
-  if (isRecord(value)) {
-    const provider =
-      asString(value["providerID"]) ?? asString(value["providerId"]);
-    const model = asString(value["modelID"]) ?? asString(value["modelId"]);
-    if (provider !== null && model !== null) {
-      return `${provider}/${model}`;
-    }
-    if (model !== null) {
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function formatModelRecord(value: UnknownRecord): string | null {
+  const provider =
+    readTrimmedString(value["providerID"]) ??
+    readTrimmedString(value["providerId"]);
+  const model =
+    readTrimmedString(value["modelID"]) ??
+    readTrimmedString(value["modelId"]) ??
+    readTrimmedString(value["id"]) ??
+    readTrimmedString(value["name"]);
+
+  if (provider !== null && model !== null) {
+    if (model.startsWith(`${provider}/`)) {
       return model;
     }
-    const id = asString(value["id"]) ?? asString(value["name"]);
-    if (id !== null) {
-      return id;
+    return `${provider}/${model}`;
+  }
+  if (model !== null) {
+    return model;
+  }
+  return null;
+}
+
+export function formatModelValue(value: unknown): string | null {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+      return null;
     }
+    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+      try {
+        const parsed: unknown = JSON.parse(trimmed);
+        if (isRecord(parsed)) {
+          return formatModelRecord(parsed);
+        }
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) {
+          throw error;
+        }
+        return trimmed;
+      }
+    }
+    return trimmed;
+  }
+  if (isRecord(value)) {
+    return formatModelRecord(value);
   }
   return null;
 }
@@ -574,12 +610,12 @@ function parseMessageRow(
   let timeCompleted: number | null = null;
 
   if (dataObj !== null) {
-    const providerId = asString(dataObj["providerID"]);
-    const modelId = asString(dataObj["modelID"]);
-    const legacyModel =
-      providerId !== null && modelId !== null
-        ? `${providerId}/${modelId}`
-        : modelId;
+    const legacyModel = formatModelRecord({
+      providerID: dataObj["providerID"],
+      providerId: dataObj["providerId"],
+      modelID: dataObj["modelID"],
+      modelId: dataObj["modelId"],
+    });
 
     if (normalizedType === "user") {
       text = asString(dataObj["text"]);
@@ -611,6 +647,15 @@ function parseMessageRow(
         timeObj !== null ? asNumber(timeObj["completed"]) : null;
       text = asString(dataObj["text"]);
     } else if (normalizedType === "compaction") {
+      agent =
+        asString(dataObj["agent"]) ??
+        (metadataObj !== null ? asString(metadataObj["agent"]) : null);
+      model =
+        formatModelValue(dataObj["model"]) ??
+        formatModelValue(
+          metadataObj !== null ? metadataObj["model"] : undefined,
+        ) ??
+        legacyModel;
       summary = asString(dataObj["summary"]);
       reason = asString(dataObj["reason"]);
       status = asString(dataObj["status"]);
@@ -742,7 +787,7 @@ function mapSessionSummaryRow(
     summaryDeletions: asNumber(row["summary_deletions"]),
     summaryFiles: asNumber(row["summary_files"]),
     agent: asString(row["agent"]),
-    model: asString(row["model"]),
+    model: formatModelValue(row["model"]),
     cost: asNumber(row["cost"]),
     tokens: {
       input: asNumber(row["tokens_input"]),

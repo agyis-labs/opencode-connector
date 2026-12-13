@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 
 import {
   OpenCodeRepository,
+  formatModelValue,
   redactSessionDetail,
   redactSessionSummary,
 } from "../src/opencode/repository.ts";
@@ -277,6 +278,10 @@ describe("OpenCodeRepository queries & outbound redaction", () => {
       expect(defaultSessions[0]?.messageCount).toBe(9);
       expect(defaultSessions[0]?.compactionCount).toBe(2);
       expect(defaultSessions[0]?.worktreeStrategy).toBe("git-worktree");
+      // Authentic v2.5.1 JSON-encoded session_v2.model normalizes cleanly to "provider/id"
+      expect(defaultSessions[0]?.model).toBe("anthropic/claude-sonnet-4");
+      expect(defaultSessions[1]?.model).toBe("openai/gpt-4.1");
+      expect(defaultSessions[2]?.model).toBe("anthropic/claude-sonnet-4");
       // Global project has no row in worktree table: LEFT JOIN yields worktreeStrategy: null while preserving projectWorktree
       expect(defaultSessions[1]?.worktreeStrategy).toBeNull();
       expect(defaultSessions[1]?.projectWorktree).toBe(
@@ -294,6 +299,8 @@ describe("OpenCodeRepository queries & outbound redaction", () => {
         v251Fixture.archivedSessionId,
       ]);
       expect(withArchived[3]?.isArchived).toBe(true);
+      // Plain-string session_v2.model fallback preserved
+      expect(withArchived[3]?.model).toBe("anthropic/claude-sonnet-4");
 
       // Filter by project name/id/slug
       expect(
@@ -355,8 +362,14 @@ describe("OpenCodeRepository queries & outbound redaction", () => {
       expect(firstAssistant?.parts[1]?.tool?.name).toBe("read");
       expect(firstAssistant?.parts[1]?.tool?.status).toBe("completed");
 
-      // Compaction metadata keepID verified
+      // Compaction metadata keepID & normalized v2.5.1 model fields verified
+      expect(rawDetail.session.model).toBe("anthropic/claude-sonnet-4");
+      expect(rawDetail.messages[1]?.model).toBe("anthropic/claude-sonnet-4");
+      expect(rawDetail.messages[2]?.model).toBe("anthropic/claude-sonnet-4");
+      expect(rawDetail.messages[3]?.model).toBe("anthropic/claude-sonnet-4");
       expect(rawDetail.messages[3]?.keepMessageId).toBe("msg_02");
+      expect(rawDetail.messages[6]?.model).toBe("anthropic/claude-sonnet-4");
+      expect(rawDetail.messages[7]?.model).toBe("openai/gpt-4.1");
       expect(rawDetail.messages[7]?.keepMessageId).toBe("msg_06");
 
       // Second assistant tool error & streaming tool string input verified
@@ -563,5 +576,44 @@ describe("OpenCodeRepository queries & outbound redaction", () => {
     } finally {
       db.close();
     }
+  });
+
+  test("formatModelValue normalizes v2.5.1 JSON strings, {id,providerID}, {modelID,providerID}, pre-prefixed IDs, plain strings, and edge cases", () => {
+    expect(
+      formatModelValue(
+        JSON.stringify({
+          id: "gpt-4.1",
+          providerID: "openai",
+          variant: "default",
+        }),
+      ),
+    ).toBe("openai/gpt-4.1");
+    expect(
+      formatModelValue({
+        id: "claude-sonnet-4",
+        providerID: "anthropic",
+        variant: "default",
+      }),
+    ).toBe("anthropic/claude-sonnet-4");
+    expect(
+      formatModelValue({
+        modelID: "claude-sonnet-4",
+        providerID: "anthropic",
+        variant: "default",
+      }),
+    ).toBe("anthropic/claude-sonnet-4");
+    expect(
+      formatModelValue({
+        providerID: "openai",
+        id: "openai/gpt-4.1",
+      }),
+    ).toBe("openai/gpt-4.1");
+    expect(formatModelValue("  anthropic/claude-sonnet-4  ")).toBe(
+      "anthropic/claude-sonnet-4",
+    );
+    expect(formatModelValue("{}")).toBeNull();
+    expect(formatModelValue("   ")).toBeNull();
+    expect(formatModelValue("{not-valid-json}")).toBe("{not-valid-json}");
+    expect(formatModelValue(null)).toBeNull();
   });
 });
