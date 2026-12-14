@@ -2,8 +2,8 @@
 
 Active bidirectional connector bridging **OpenCode** and **Antigravity / `agyis-harness`** through a layered 3-surface transport: read-only SQLite discovery, sanctioned CLI & local Service API steering, and a dual-platform stdio MCP server.
 
-> **Status:** `0.1.0-alpha.0` — **Phase 1 (Read-Only OpenCode Discovery, Summarizer & Parity — implemented on `ag/phase-1-readonly`)**.  
-> Read-only SQLite discovery (`bun:sqlite` + `node:sqlite`), fail-closed secret/path redaction, compaction-segmented summarization, and cross-platform skill/MCP parity are implemented across `status`, `sessions`, `inspect`, `summarize`, and `parity`. Phases 2–4 add `[CROSSTALK-V1]` batons, Audit Pipeline v2 telemetry, active steering, and dual-platform stdio MCP.
+> **Status:** `0.1.0-alpha.0` — **Phase 2 (Agyis Contract Bridges & Quality Gate Graduation — Complete)**.  
+> Read-only SQLite discovery (`bun:sqlite` + `node:sqlite`), fail-closed secret/path redaction, compaction-segmented summarization, cross-platform skill/MCP parity, sanitized `[CROSSTALK-V1]` batons & dispatch, Audit Pipeline v2 JSONL telemetry, and the AST architectural fitness gate are implemented across `status`, `sessions`, `inspect`, `summarize`, `parity`, `baton`, and `telemetry`. Phases 3–4 add `steer`, `mcp`, and `doctor`.
 
 ---
 
@@ -54,7 +54,7 @@ See [`docs/architecture.md`](docs/architecture.md) and [`docs/decisions/README.m
 
 ## CLI Palette (`agyis-occ`)
 
-### Phase 1 — Implemented Now
+### Phases 1–2 — Implemented Now
 
 | Command | Description |
 | :--- | :--- |
@@ -65,13 +65,13 @@ See [`docs/architecture.md`](docs/architecture.md) and [`docs/decisions/README.m
 | `agyis-occ inspect <session-id> [--db <path>] [--limit <n>] [--offset <n>] [--include-reasoning] [--json]` | Inspect redacted session messages, parts, tool calls, and worktree metadata |
 | `agyis-occ summarize <session-id> [--db <path>] [--segment <n>] [--ndjson] [--json]` | Generate compaction-segmented redacted session summaries with non-double-counted token accounting |
 | `agyis-occ parity [--workspace <path>] [--json]` | Compare skills and MCP server surfaces across Antigravity and OpenCode without leaking env values |
+| `agyis-occ baton [--target <opencode\|antigravity>] [--to-project <slug>] [--to-workspace <path>] [--to-cid <id>] [--model <p/m>] [--fallback-model <p/m>] [--write] [--write-latest] [--dry-run\|--send] [--json]` | Build, atomically persist (`inbound_<cid>.json`), and dispatch sanitized `[CROSSTALK-V1]` batons with D6 hop/cycle guards (`--dry-run` default) |
+| `agyis-occ telemetry [--db <path>] [--session <id>] [--project <f>] [--worktree <f>] [--since <dur\|iso\|ms>] [--include-archived] [--limit <n>] [--record-types <csv>] [--output <path>] [--json]` | Export Audit Pipeline v2 normalized JSONL (`sessions`, `steps`, `tool_calls`, `user_interventions`) with default redaction |
 
-### Phases 2–4 — Planned Commands
+### Phases 3–4 — Planned Commands
 
 | Phase | Command | Planned Capability |
 | :--- | :--- | :--- |
-| **Phase 2** | `agyis-occ baton` | Export sanitized `[CROSSTALK-V1]` envelopes and write `inbound_<cid>.json` |
-| **Phase 2** | `agyis-occ telemetry` | Export Audit Pipeline v2 normalized JSONL (`sessions`, `steps`, `tool_calls`, `user_interventions`) |
 | **Phase 3** | `agyis-occ steer` | Bidirectional live steering via sanctioned `opencode run`/`api` & `agy`/`agyis crosstalk` (`--dry-run` default) |
 | **Phase 3** | `agyis-occ mcp` | Run dual-platform stdio MCP server for Antigravity and OpenCode |
 | **Phase 4** | `agyis-occ doctor` | Verify runtime, DB readability, service discovery, and dual-platform MCP wiring |
@@ -93,6 +93,7 @@ Requires **Bun `>= 1.2.0`** (tested on Bun `1.4.5`).
 ```bash
 bun install
 bun run typecheck
+bun run check:fitness
 bun test
 bun run src/cli.ts --help
 bun run src/cli.ts status --manifest --json
@@ -124,8 +125,8 @@ Read [`docs/dual-platform-workflow.md`](docs/dual-platform-workflow.md) for the 
 | Phase | Focus | Status |
 | :--- | :--- | :--- |
 | **Phase 0** | Foundation, Architecture, ADRs, Dual-Platform Rules & Green Bun Skeleton | **Complete (`d0dc39b`)** |
-| **Phase 1** | Read-Only OpenCode SQLite Discovery, Compaction Summarizer & Parity | **In Progress (`ag/phase-1-readonly`)** |
-| **Phase 2** | `[CROSSTALK-V1]` Batons, Audit Pipeline v2 JSONL & Fitness/Matrix CI Graduation | Planned |
+| **Phase 1** | Read-Only OpenCode SQLite Discovery, Compaction Summarizer & Parity | **Complete (`a1ea0d6`)** |
+| **Phase 2** | `[CROSSTALK-V1]` Batons, Audit Pipeline v2 JSONL & Fitness/Matrix CI Graduation | **Complete** |
 | **Phase 3** | Active Bidirectional Steering (`opencode`/`agy`) & Dual-Platform Stdio MCP | Planned |
 | **Phase 4** | Standalone Binary Packaging, `doctor` Diagnostics & Upstream Cohesion Docs | Planned |
 

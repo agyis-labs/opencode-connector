@@ -60,7 +60,7 @@ export interface ConnectorManifest {
   readonly cliName: typeof CLI_NAME;
   readonly version: typeof VERSION;
   readonly runtime: "bun-first";
-  readonly phase: 1;
+  readonly phase: 2;
   readonly transports: readonly TransportSurface[];
   readonly implementedCommands: readonly ImplementedCommandName[];
   readonly plannedCommands: readonly PlannedCommandName[];
@@ -137,7 +137,7 @@ export const CONNECTOR_MANIFEST: ConnectorManifest = Object.freeze({
   cliName: CLI_NAME,
   version: VERSION,
   runtime: "bun-first",
-  phase: 1,
+  phase: 2,
   transports: Object.freeze([
     Object.freeze({
       id: "sqlite-readonly",
@@ -152,7 +152,7 @@ export const CONNECTOR_MANIFEST: ConnectorManifest = Object.freeze({
       primaryDriver:
         "opencode CLI/local API + agy/agyis crosstalk CLI + atomic batons",
       status: "planned",
-      targetPhase: 2,
+      targetPhase: 3,
     }),
     Object.freeze({
       id: "stdio-mcp",

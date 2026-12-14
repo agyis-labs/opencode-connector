@@ -43,8 +43,8 @@ function isStatusReport(value: unknown): value is StatusReport {
   return (
     record["ok"] === true &&
     (record["mode"] === "manifest" || record["mode"] === "status") &&
-    record["phase"] === 1 &&
-    record["readiness"] === "phase-1-readonly" &&
+    record["phase"] === CONNECTOR_MANIFEST.phase &&
+    record["readiness"] === "phase-2-contract-bridges" &&
     typeof record["hostDbAccessed"] === "boolean" &&
     typeof record["manifest"] === "object" &&
     record["manifest"] !== null
@@ -52,7 +52,7 @@ function isStatusReport(value: unknown): value is StatusReport {
 }
 
 describe("CONNECTOR_MANIFEST contract", () => {
-  test("exposes locked Phase 1 metadata and frozen immutability", () => {
+  test("exposes locked Phase 2 metadata and frozen immutability", () => {
     expect(PACKAGE_NAME).toBe("@agyis-labs/opencode-connector");
     expect(VERSION).toBe("0.1.0-alpha.0");
     expect(CLI_NAME).toBe("agyis-occ");
@@ -62,7 +62,7 @@ describe("CONNECTOR_MANIFEST contract", () => {
     expect(CONNECTOR_MANIFEST.cliName).toBe(CLI_NAME);
     expect(CONNECTOR_MANIFEST.version).toBe(VERSION);
     expect(CONNECTOR_MANIFEST.runtime).toBe("bun-first");
-    expect(CONNECTOR_MANIFEST.phase).toBe(1);
+    expect(CONNECTOR_MANIFEST.phase).toBe(2);
     expect(Object.isFrozen(CONNECTOR_MANIFEST)).toBe(true);
     expect(Object.isFrozen(CONNECTOR_MANIFEST.safetyInvariants)).toBe(true);
   });
@@ -76,6 +76,7 @@ describe("CONNECTOR_MANIFEST contract", () => {
     ]);
     expect(CONNECTOR_MANIFEST.transports[0]?.status).toBe("implemented");
     expect(CONNECTOR_MANIFEST.transports[1]?.status).toBe("planned");
+    expect(CONNECTOR_MANIFEST.transports[1]?.targetPhase).toBe(3);
     expect(CONNECTOR_MANIFEST.transports[2]?.status).toBe("planned");
     expect(CONNECTOR_MANIFEST.implementedCommands).toEqual([
       "status",
@@ -152,7 +153,7 @@ describe("runCli in-process contract", () => {
         }),
       ).toBe(0);
       expect(basic.getStderr()).toBe("");
-      expect(basic.getStdout()).toContain("Readiness: phase-1-readonly");
+      expect(basic.getStdout()).toContain("Readiness: phase-2-contract-bridges");
       expect(basic.getStdout()).toContain("Host DB Accessed: false");
       expect(basic.getStdout()).toContain("OpenCode SQLite (Read-Only):");
 

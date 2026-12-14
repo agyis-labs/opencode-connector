@@ -33,8 +33,8 @@ export interface StatusDiscoveryOptions {
 export interface StatusReport {
   readonly ok: true;
   readonly mode: "manifest" | "status";
-  readonly phase: 1;
-  readonly readiness: "phase-1-readonly";
+  readonly phase: ConnectorManifest["phase"];
+  readonly readiness: "phase-2-contract-bridges";
   readonly hostDbAccessed: boolean;
   readonly manifest: ConnectorManifest;
   readonly discovery?: LiveStatusDiscovery | undefined;
@@ -195,8 +195,8 @@ export function collectStatusReport(
     return {
       ok: true,
       mode: "manifest",
-      phase: 1,
-      readiness: "phase-1-readonly",
+      phase: CONNECTOR_MANIFEST.phase,
+      readiness: "phase-2-contract-bridges",
       hostDbAccessed: false,
       manifest: CONNECTOR_MANIFEST,
     };
@@ -347,8 +347,8 @@ export function collectStatusReport(
   return {
     ok: true,
     mode: "status",
-    phase: 1,
-    readiness: "phase-1-readonly",
+    phase: CONNECTOR_MANIFEST.phase,
+    readiness: "phase-2-contract-bridges",
     hostDbAccessed,
     manifest: CONNECTOR_MANIFEST,
     discovery,

@@ -9,8 +9,8 @@ This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
 | **Phase 0** | Foundation, Architecture & Governance Lock | **Complete (`d0dc39b`)** |
-| **Phase 1** | Read-Only OpenCode Discovery, Summarizer & Parity | **In Progress (Implemented on `ag/phase-1-readonly`; awaiting OpenCode cross-platform review)** |
-| **Phase 2** | Agyis Contract Bridges & Quality Gate Graduation | Planned |
+| **Phase 1** | Read-Only OpenCode Discovery, Summarizer & Parity | **Complete (`a1ea0d6`)** |
+| **Phase 2** | Agyis Contract Bridges & Quality Gate Graduation | **Complete (Ready for `main` merge on `ag/phase-2c-quality-gates`)** |
 | **Phase 3** | Active Bidirectional Steering & Dual-Platform Stdio MCP | Planned |
 | **Phase 4** | Release Packaging & Modular Upstream Cohesion | Planned |
 
@@ -43,7 +43,7 @@ This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector
 
 ## Phase 1 — Read-Only OpenCode Discovery, Summarizer & Parity
 
-**Status:** In Progress (Implemented on `ag/phase-1-readonly`; awaiting OpenCode cross-platform review)
+**Status:** Complete (`a1ea0d6` on `main`, Antigravity Stage 5 PASS & OpenCode Flow A PASS)
 
 ### Entry Criteria
 - [x] Phase 0 merged on `main` (`d0dc39b`) with passing CI.
@@ -65,32 +65,33 @@ This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector
 - [x] `bun run typecheck` and `bun test` pass with synthetic SQLite fixtures (zero host DB access in default test runs).
 - [x] Explicit write-attempt test proves SQLite driver rejects mutations (`PRAGMA query_only = ON`).
 - [x] Redaction test suite verifies secret scrubbing, path anonymization, and `.dirtyroom/` hard blocks.
-- [ ] Cross-platform verification (`ag/*` authored -> OpenCode verified before merging to `main`).
+- [x] Cross-platform verification (`ag/*` authored -> OpenCode verified before merging to `main`).
 
 ---
 
 ## Phase 2 — Agyis Contract Bridges & Quality Gate Graduation
 
-**Status:** Planned
+**Status:** Complete (Batons `60be9ab` & Telemetry `9b62e34` on `main`; Fitness Gate & Multi-OS CI Matrix on `ag/phase-2c-quality-gates`)
 
 ### Entry Criteria
-- Phase 1 read-only driver, redaction engine, and discovery commands merged on `main`.
+- [x] Phase 1 read-only driver, redaction engine, and discovery commands merged on `main` (`a1ea0d6`).
 
 ### Deliverables
-- `[CROSSTALK-V1]` baton exporter and atomic `inbound_<cid>.json` writer (`agyis-occ baton`):
-  - Full `crosstalk.baton.v1` JSON schema compatibility with `agyis-harness`.
-  - Hop ceiling (`<= 3`, default `2`), self-target rejection, lineage/project-lineage cycle detection, `.dirtyroom/` hard blocks, and `.git/info/exclude` hygiene.
-  - Cross-contract parity fixtures validated against `agyis-harness`'s `parse_crosstalk_envelope` contract.
-- Audit Pipeline v2 normalized JSONL telemetry exporter (`agyis-occ telemetry`):
-  - Normalized streams for `sessions`, `steps`, `tool_calls`, and `user_interventions` with default redaction.
-- **Quality Gate Graduation**:
-  - Architectural fitness check script enforcing acyclic module imports (DAG), file-size ceilings, zero `: any`, and zero empty `catch {}`.
-  - GitHub Actions CI expanded to Ubuntu, macOS, and Windows matrix.
+- [x] `[CROSSTALK-V1]` baton exporter and atomic `inbound_<cid>.json` writer (`agyis-occ baton`):
+  - [x] Full `crosstalk.baton.v1` JSON schema compatibility with `agyis-harness`.
+  - [x] Hop ceiling (`<= 3`, default `2`), self-target rejection, lineage/project-lineage cycle detection, `.dirtyroom/` hard blocks, and `.git/info/exclude` hygiene.
+  - [x] Sanctioned CLI dispatch with `--fallback-model` hot-swap failover on transient OpenCode errors and same-session continuation (`--to-cid`).
+  - [x] Hermetic cross-contract parity fixtures validated against `agyis-harness`'s `parse_crosstalk_envelope` contract.
+- [x] Audit Pipeline v2 normalized JSONL telemetry exporter (`agyis-occ telemetry`):
+  - [x] Normalized streams for `sessions`, `steps`, `tool_calls`, and `user_interventions` with default fail-closed redaction and atomic file output.
+- [x] **Quality Gate Graduation**:
+  - [x] AST-backed architectural fitness gate (`bun run check:fitness` via `scripts/check-fitness.ts`) enforcing acyclic module imports (DAG), layer boundaries, file-size ceilings, zero `: any`, zero TS suppressions, zero empty `catch {}`, zero CommonJS, zero runtime deps, and public OSS hygiene.
+  - [x] Multi-OS GitHub Actions CI matrix expanded to Ubuntu, macOS, and Windows (`.github/workflows/ci.yml` with Bun + Node.js 24).
 
 ### Exit Verification Gates
-- All Phase 2 contract tests pass across Ubuntu, macOS, and Windows CI matrix.
-- Architectural fitness gate passes with zero violations.
-- Contract fixture verification confirms `[CROSSTALK-V1]` envelope and `crosstalk.baton.v1` parity without importing or editing `agyis-harness` code.
+- [x] Architectural fitness gate (`bun run check:fitness`) passes with `0` violations.
+- [x] Contract fixture verification confirms `[CROSSTALK-V1]` envelope and `crosstalk.baton.v1` parity across both the hermetic test suite and read-only `agyis-harness` parity verification without importing or editing `agyis-harness` code.
+- [ ] Remote Ubuntu/macOS/Windows CI matrix green run (multi-OS workflow matrix is configured in `.github/workflows/ci.yml` and the full Linux local test/fitness/typecheck suite passes; remote macOS and Windows runner execution activates when pushed to GitHub).
 
 ---
 

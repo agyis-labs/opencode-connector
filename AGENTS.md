@@ -10,6 +10,7 @@ Always run these commands after your final edit and confirm exit code `0` before
 
 ```bash
 bun run typecheck                          # Strict TypeScript check (tsc --noEmit)
+bun run check:fitness                      # AST architectural fitness gate (DAG, LOC, TS & OSS hygiene)
 bun test                                   # Hermetic Bun test suite (zero live host DB reads)
 bun run src/cli.ts --help                  # Verify CLI usage and command registry
 bun run src/cli.ts --version               # Verify package name and SemVer output
