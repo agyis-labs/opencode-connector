@@ -530,6 +530,40 @@ export function redactText(
   }
 }
 
+export function redactOptionalText(
+  value: string,
+  options?: RedactionOptions,
+  statsBucket?: RedactionStats[],
+): RedactionResult<string>;
+export function redactOptionalText(
+  value: null | undefined,
+  options?: RedactionOptions,
+  statsBucket?: RedactionStats[],
+): RedactionResult<null>;
+export function redactOptionalText(
+  value: string | null | undefined,
+  options?: RedactionOptions,
+  statsBucket?: RedactionStats[],
+): RedactionResult<string | null>;
+export function redactOptionalText(
+  value: string | null | undefined,
+  options?: RedactionOptions,
+  statsBucket?: RedactionStats[],
+): RedactionResult<string | null> {
+  const strict = options?.strict ?? true;
+  if (value === null || value === undefined) {
+    return {
+      value: null,
+      stats: createEmptyRedactionStats(strict),
+    };
+  }
+  const result = redactText(value, options);
+  if (statsBucket !== undefined) {
+    statsBucket.push(result.stats);
+  }
+  return result;
+}
+
 export function redactUnknown<T = unknown>(
   input: T,
   options?: RedactionOptions,

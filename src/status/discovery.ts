@@ -9,7 +9,7 @@ import { resolveConnectorPaths } from "../paths.ts";
 import {
   createEmptyRedactionStats,
   mergeRedactionStats,
-  redactText,
+  redactOptionalText,
 } from "../redaction.ts";
 import { openReadOnlyDatabaseSync } from "../sqlite/adapter.ts";
 import type {
@@ -40,22 +40,16 @@ export interface StatusReport {
   readonly discovery?: LiveStatusDiscovery | undefined;
 }
 
-function redactStr(
-  value: string,
-  redactionOptions: RedactionOptions,
-  statsBucket: RedactionStats[],
-): string {
-  const res = redactText(value, redactionOptions);
-  statsBucket.push(res.stats);
-  return res.value;
-}
-
 function probeStateServiceFile(
   filePath: string,
   redactionOptions: RedactionOptions,
   statsBucket: RedactionStats[],
 ): StateServiceInfo {
-  const safePath = redactStr(filePath, redactionOptions, statsBucket);
+  const safePath = redactOptionalText(
+    filePath,
+    redactionOptions,
+    statsBucket,
+  ).value;
   if (!existsSync(filePath)) {
     return {
       found: false,
@@ -92,30 +86,22 @@ function probeStateServiceFile(
     return {
       found: true,
       path: safePath,
-      id:
-        rawId !== null
-          ? redactStr(rawId, redactionOptions, statsBucket)
-          : null,
+      id: redactOptionalText(rawId, redactionOptions, statsBucket).value,
       pid,
-      url:
-        rawUrl !== null
-          ? redactStr(rawUrl, redactionOptions, statsBucket)
-          : null,
-      version:
-        rawVersion !== null
-          ? redactStr(rawVersion, redactionOptions, statsBucket)
-          : null,
+      url: redactOptionalText(rawUrl, redactionOptions, statsBucket).value,
+      version: redactOptionalText(rawVersion, redactionOptions, statsBucket)
+        .value,
       warning: null,
     };
   } catch (error) {
     const safeWarning =
       error instanceof SyntaxError
         ? "Failed to parse state service.json: invalid JSON syntax."
-        : redactStr(
+        : redactOptionalText(
             `Failed to parse state service.json: ${error instanceof Error ? error.message : String(error)}`,
             redactionOptions,
             statsBucket,
-          );
+          ).value;
     return {
       found: true,
       path: safePath,
@@ -133,7 +119,11 @@ function probeConfigServiceFile(
   redactionOptions: RedactionOptions,
   statsBucket: RedactionStats[],
 ): ConfigServiceInfo {
-  const safePath = redactStr(filePath, redactionOptions, statsBucket);
+  const safePath = redactOptionalText(
+    filePath,
+    redactionOptions,
+    statsBucket,
+  ).value;
   if (!existsSync(filePath)) {
     return {
       found: false,
@@ -172,10 +162,8 @@ function probeConfigServiceFile(
       path: safePath,
       disabled,
       remote,
-      hostname:
-        rawHostname !== null
-          ? redactStr(rawHostname, redactionOptions, statsBucket)
-          : null,
+      hostname: redactOptionalText(rawHostname, redactionOptions, statsBucket)
+        .value,
       port,
       warning: null,
     };
@@ -183,11 +171,11 @@ function probeConfigServiceFile(
     const safeWarning =
       error instanceof SyntaxError
         ? "Failed to parse config service.json: invalid JSON syntax."
-        : redactStr(
+        : redactOptionalText(
             `Failed to parse config service.json: ${error instanceof Error ? error.message : String(error)}`,
             redactionOptions,
             statsBucket,
-          );
+          ).value;
     return {
       found: true,
       path: safePath,
@@ -228,11 +216,11 @@ export function collectStatusReport(
   };
 
   const statsBucket: RedactionStats[] = [];
-  const safeDbPath = redactStr(
+  const safeDbPath = redactOptionalText(
     paths.opencodeDbPath,
     redactionOptions,
     statsBucket,
-  );
+  ).value;
 
   let hostDbAccessed = false;
   let dbInfo: DbDiscoveryInfo;
@@ -259,7 +247,8 @@ export function collectStatusReport(
       }
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      statError = redactStr(detail, redactionOptions, statsBucket);
+      statError = redactOptionalText(detail, redactionOptions, statsBucket)
+        .value;
     }
 
     if (statError !== null) {
@@ -303,7 +292,8 @@ export function collectStatusReport(
           sizeBytes,
           capabilities: null,
           counts: null,
-          error: redactStr(detail, redactionOptions, statsBucket),
+          error: redactOptionalText(detail, redactionOptions, statsBucket)
+            .value,
         };
       } finally {
         if (dbHandle !== null) {

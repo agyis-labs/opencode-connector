@@ -17,6 +17,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "check:fitness": "bun run scripts/check-fitness.ts",
     "test": "bun test",
     "cli": "bun run src/cli.ts",
     "build:bin": "bun build --compile src/cli.ts --outfile dist/agyis-occ"

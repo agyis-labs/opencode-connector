@@ -11,9 +11,15 @@ permissions:
 
 jobs:
   verify:
-    name: Typecheck & Test (Ubuntu)
-    # Phase 0-1 lightweight Ubuntu gate; Phase 2 graduates to Ubuntu/macOS/Windows + architectural fitness checks.
-    runs-on: ubuntu-latest
+    name: Typecheck, Fitness & Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -21,11 +27,19 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
+      - name: Setup Node.js (for node:sqlite secondary adapter tests)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
       - name: Typecheck
         run: bun run typecheck
+
+      - name: Architectural fitness gate
+        run: bun run check:fitness
 
       - name: Run hermetic tests
         run: bun test
@@ -33,4 +47,5 @@ jobs:
       - name: Verify CLI smoke surface
         run: |
           bun run src/cli.ts --version
+          bun run src/cli.ts --help
           bun run src/cli.ts status --manifest --json
