@@ -19,6 +19,7 @@ import type {
   RedactionStats,
   SchemaWarning,
 } from "../types.ts";
+import { withCanonicalPathAliases } from "../utils/canonical-paths.ts";
 import {
   parseCommandArgs,
   parsePositiveIntOption,
@@ -154,11 +155,11 @@ export function handleSessionsCommand(
     cwd: ctx?.cwd,
   });
 
-  const redactionOptions: RedactionOptions = {
+  const redactionOptions: RedactionOptions = withCanonicalPathAliases({
     homeDir: paths.homeDir,
     workspaceDir: paths.workspaceDir,
     strict: true,
-  };
+  });
 
   let dbHandle = null;
   try {

@@ -80,16 +80,51 @@ function createCaptureIo(): {
   };
 }
 
+function buildIsolatedSubprocessEnv(
+  homeDir: string,
+  extra: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const env: Record<string, string> = {
+    PATH: process.env["PATH"] ?? "",
+    HOME: homeDir,
+    USERPROFILE: homeDir,
+    LOCALAPPDATA: join(homeDir, "AppData", "Local"),
+    APPDATA: join(homeDir, "AppData", "Roaming"),
+    XDG_DATA_HOME: join(homeDir, ".local", "share"),
+    XDG_STATE_HOME: join(homeDir, ".local", "state"),
+    XDG_CONFIG_HOME: join(homeDir, ".config"),
+    ...extra,
+  };
+  for (const key of [
+    "SystemRoot",
+    "SYSTEMROOT",
+    "COMSPEC",
+    "ComSpec",
+    "PATHEXT",
+    "TEMP",
+    "TMP",
+    "WINDIR",
+  ]) {
+    const val = process.env[key];
+    if (val !== undefined) {
+      env[key] = val;
+    }
+  }
+  return env;
+}
+
 function makeCtx(
   dbPath: string,
   extra?: Partial<CliRuntimeContext>,
 ): CliRuntimeContext {
   return {
-    platform: "linux",
-    homeDir: SYNTHETIC_HOME_DIR,
-    cwd: SYNTHETIC_WORKSPACE_DIR,
+    homeDir: fakeHome,
+    cwd: fakeWorkspace,
     env: {
       OPENCODE_DB_PATH: dbPath,
+      XDG_DATA_HOME: join(fakeHome, ".local", "share"),
+      XDG_STATE_HOME: join(fakeHome, ".local", "state"),
+      XDG_CONFIG_HOME: join(fakeHome, ".config"),
     },
     nowMs: 1770000300000,
     ...extra,
@@ -1093,7 +1128,6 @@ describe("Audit Pipeline v2 telemetry CLI & fail-closed atomic writer", () => {
       ],
       textCap.io,
       {
-        platform: "linux",
         homeDir: fakeHome,
         cwd: fakeWorkspace,
         env: { OPENCODE_DB_PATH: v251Fixture.dbPath },
@@ -1125,7 +1159,6 @@ describe("Audit Pipeline v2 telemetry CLI & fail-closed atomic writer", () => {
       ],
       jsonCap.io,
       {
-        platform: "linux",
         homeDir: fakeHome,
         cwd: fakeWorkspace,
         env: { OPENCODE_DB_PATH: v251Fixture.dbPath },
@@ -1253,19 +1286,23 @@ describe("Audit Pipeline v2 telemetry CLI & fail-closed atomic writer", () => {
     writeFileSync(normalTarget, "", "utf8");
 
     const safeLinkToDirty = join(symRoot, "safe-link");
-    symlinkSync(dirtyDir, safeLinkToDirty);
+    symlinkSync(dirtyDir, safeLinkToDirty, "dir");
 
     const linkToEnv = join(symRoot, "link-env.jsonl");
-    symlinkSync(envTarget, linkToEnv);
+    symlinkSync(envTarget, linkToEnv, "file");
 
     const danglingToDirty = join(symRoot, "link-dangling-dirty.jsonl");
-    symlinkSync(join(dirtyDir, "out.jsonl"), danglingToDirty);
+    symlinkSync(join(dirtyDir, "out.jsonl"), danglingToDirty, "file");
 
     const chainedDanglingToDirty = join(symRoot, "link-chained-dirty.jsonl");
-    symlinkSync(join(safeLinkToDirty, "deep", "out.jsonl"), chainedDanglingToDirty);
+    symlinkSync(
+      join(safeLinkToDirty, "deep", "out.jsonl"),
+      chainedDanglingToDirty,
+      "file",
+    );
 
     const linkToNormal = join(symRoot, "link-normal.jsonl");
-    symlinkSync(normalTarget, linkToNormal);
+    symlinkSync(normalTarget, linkToNormal, "file");
 
     const nonexistentDb = join(tempRoot, "never-opened-symlink.db");
 
@@ -1398,9 +1435,12 @@ describe("Audit Pipeline v2 telemetry CLI & fail-closed atomic writer", () => {
     const missingDbCap = createCaptureIo();
     expect(
       runCli(["telemetry"], missingDbCap.io, {
-        platform: "linux",
         homeDir: fakeHome,
-        env: {},
+        env: {
+          XDG_DATA_HOME: join(fakeHome, ".local", "share"),
+          XDG_STATE_HOME: join(fakeHome, ".local", "state"),
+          XDG_CONFIG_HOME: join(fakeHome, ".config"),
+        },
       }),
     ).toBe(1);
     expect(missingDbCap.getStderr()).not.toContain(fakeHome);
@@ -1422,11 +1462,9 @@ describe("Audit Pipeline v2 telemetry CLI & fail-closed atomic writer", () => {
         "--json",
       ],
       cwd: REPO_ROOT,
-      env: {
-        PATH: process.env["PATH"] ?? "",
-        HOME: fakeHome,
+      env: buildIsolatedSubprocessEnv(fakeHome, {
         OPENCODE_DB_PATH: v251Fixture.dbPath,
-      },
+      }),
       stdout: "pipe",
       stderr: "pipe",
     });

@@ -7,6 +7,7 @@ import type {
   ParityReport,
   RedactionOptions,
 } from "../types.ts";
+import { withCanonicalPathAliases } from "../utils/canonical-paths.ts";
 import { parseCommandArgs } from "./args.ts";
 import { formatSafeCommandError } from "./errors.ts";
 
@@ -94,10 +95,10 @@ export function handleParityCommand(
   const jsonFlag = flags.get("--json") === true;
   const workspaceDir = values.get("--workspace");
 
-  let errorRedaction: RedactionOptions = {
+  let errorRedaction: RedactionOptions = withCanonicalPathAliases({
     homeDir: ctx?.homeDir,
     workspaceDir: workspaceDir ?? ctx?.cwd,
-  };
+  });
 
   try {
     const resolved = resolveConnectorPaths({
@@ -107,10 +108,10 @@ export function handleParityCommand(
       platform: ctx?.platform,
       cwd: ctx?.cwd,
     });
-    errorRedaction = {
+    errorRedaction = withCanonicalPathAliases({
       homeDir: resolved.homeDir,
       workspaceDir: resolved.workspaceDir,
-    };
+    });
 
     const report = inspectParity({
       workspaceDir,

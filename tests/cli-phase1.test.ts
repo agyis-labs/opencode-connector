@@ -44,13 +44,48 @@ function createCaptureIo(): {
   };
 }
 
+function buildIsolatedSubprocessEnv(
+  homeDir: string,
+  extra: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const env: Record<string, string> = {
+    PATH: process.env["PATH"] ?? "",
+    HOME: homeDir,
+    USERPROFILE: homeDir,
+    LOCALAPPDATA: join(homeDir, "AppData", "Local"),
+    APPDATA: join(homeDir, "AppData", "Roaming"),
+    XDG_DATA_HOME: join(homeDir, ".local", "share"),
+    XDG_STATE_HOME: join(homeDir, ".local", "state"),
+    XDG_CONFIG_HOME: join(homeDir, ".config"),
+    ...extra,
+  };
+  for (const key of [
+    "SystemRoot",
+    "SYSTEMROOT",
+    "COMSPEC",
+    "ComSpec",
+    "PATHEXT",
+    "TEMP",
+    "TMP",
+    "WINDIR",
+  ]) {
+    const val = process.env[key];
+    if (val !== undefined) {
+      env[key] = val;
+    }
+  }
+  return env;
+}
+
 function makeCtx(extraEnv?: Readonly<Record<string, string>>): CliRuntimeContext {
   return {
-    platform: "linux",
     homeDir: fakeHome,
     cwd: fakeWorkspace,
     env: {
       OPENCODE_DB_PATH: fixture.dbPath,
+      XDG_DATA_HOME: join(fakeHome, ".local", "share"),
+      XDG_STATE_HOME: join(fakeHome, ".local", "state"),
+      XDG_CONFIG_HOME: join(fakeHome, ".config"),
       ...extraEnv,
     },
     nowMs: 1770000300000,
@@ -480,11 +515,16 @@ describe("Phase 1 CLI commands (in-process hermetic)", () => {
         "utf8",
       );
 
+      const badEnv = {
+        XDG_DATA_HOME: join(badHome, ".local", "share"),
+        XDG_STATE_HOME: join(badHome, ".local", "state"),
+        XDG_CONFIG_HOME: join(badHome, ".config"),
+      };
+
       const cap = createCaptureIo();
       const code = runCli(["status", "--json"], cap.io, {
-        platform: "linux",
         homeDir: badHome,
-        env: {},
+        env: badEnv,
       });
       expect(code).toBe(0);
       expect(cap.getStderr()).toBe("");
@@ -509,13 +549,14 @@ describe("Phase 1 CLI commands (in-process hermetic)", () => {
       // Verify missing DB error under non-standard HOME is anonymized to ~ in stderr
       const errCap = createCaptureIo();
       const errCode = runCli(["sessions"], errCap.io, {
-        platform: "linux",
         homeDir: badHome,
-        env: {},
+        env: badEnv,
       });
       expect(errCode).toBe(1);
       expect(errCap.getStderr()).not.toContain(badHome);
-      expect(errCap.getStderr()).toContain("~/.local/share/opencode/opencode.db");
+      expect(errCap.getStderr().replace(/\\/g, "/")).toContain(
+        "~/.local/share/opencode/opencode.db",
+      );
     } finally {
       rmSync(badRoot, { recursive: true, force: true });
     }
@@ -524,11 +565,9 @@ describe("Phase 1 CLI commands (in-process hermetic)", () => {
 
 describe("Phase 1 CLI real subprocess & opt-in live-smoke gate", () => {
   test("real subprocess runs sessions, inspect, summarize --ndjson, and parity against isolated temp paths only", () => {
-    const isolatedEnv = {
-      PATH: process.env["PATH"] ?? "",
-      HOME: fakeHome,
+    const isolatedEnv = buildIsolatedSubprocessEnv(fakeHome, {
       OPENCODE_DB_PATH: fixture.dbPath,
-    };
+    });
 
     const sessionsProc = Bun.spawnSync({
       cmd: [process.execPath, "run", CLI_PATH, "sessions", "--json"],

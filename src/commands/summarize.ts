@@ -13,6 +13,7 @@ import type {
   SessionSummaryReport,
   UsageTotals,
 } from "../types.ts";
+import { withCanonicalPathAliases } from "../utils/canonical-paths.ts";
 import { parseCommandArgs, parseNonNegativeIntOption } from "./args.ts";
 import { formatSafeCommandError } from "./errors.ts";
 
@@ -155,11 +156,11 @@ export function handleSummarizeCommand(
     cwd: ctx?.cwd,
   });
 
-  const redactionOptions: RedactionOptions = {
+  const redactionOptions: RedactionOptions = withCanonicalPathAliases({
     homeDir: paths.homeDir,
     workspaceDir: paths.workspaceDir,
     strict: true,
-  };
+  });
 
   let dbHandle = null;
   try {

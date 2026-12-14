@@ -32,6 +32,7 @@ import type {
   RedactionStats,
   SessionSummaryReport,
 } from "../types.ts";
+import { withCanonicalPathAliases } from "../utils/canonical-paths.ts";
 import {
   parseCommandArgs,
   parseIntegerOption,
@@ -512,11 +513,11 @@ export function handleBatonCommand(
     cwd: sourceWorkspace,
   });
 
-  const redactionOptions: RedactionOptions = {
+  const redactionOptions: RedactionOptions = withCanonicalPathAliases({
     homeDir: paths.homeDir,
     workspaceDir: paths.workspaceDir,
     strict: true,
-  };
+  });
 
   const artifacts: string[] = [];
   for (const rawEntry of multiValues.get("--artifact") ?? []) {

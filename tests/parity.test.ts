@@ -22,6 +22,18 @@ const SECRET_ENV_VALUE = "SUPER_SECRET_MCP_ENV_VAL_9988776655";
 const SECRET_HEADER_VALUE = "Bearer VerySecretHeaderToken1122334455";
 const SECRET_OAUTH_VALUE = "oauth-client-secret-must-never-leak";
 
+function makeXdgEnv(
+  homeDir: string,
+  extra?: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  return {
+    XDG_DATA_HOME: join(homeDir, ".local", "share"),
+    XDG_STATE_HOME: join(homeDir, ".local", "state"),
+    XDG_CONFIG_HOME: join(homeDir, ".config"),
+    ...extra,
+  };
+}
+
 function writeSkillDir(
   baseDir: string,
   skillName: string,
@@ -179,7 +191,7 @@ beforeAll(() => {
               "CONTEXT7_API_KEY": "${SECRET_ENV_VALUE}",
             },
             "timeout": 15000,
-            "cwd": "${fakeHome}/tools",
+            "cwd": ${JSON.stringify(`${fakeHome}/tools`)},
             "pool": { "max": 2 },
             "codemode": true,
             "protocol": "stdio",
@@ -188,7 +200,7 @@ beforeAll(() => {
           },
           "mismatch-srv": {
             "type": "local",
-            "command": ["node", "${fakeHome}/bin/global-server.js"],
+            "command": ["node", ${JSON.stringify(`${fakeHome}/bin/global-server.js`)}],
             "disabled": false,
           },
           "remote-only-srv": {
@@ -263,10 +275,9 @@ describe("stripJsonCommentsAndTrailingCommas", () => {
 describe("inspectParity (hermetic isolated temp filesystem)", () => {
   test("inventories skills & MCP servers across Antigravity and OpenCode with zero secret/env-value leakage", () => {
     const report = inspectParity({
-      platform: "linux",
       homeDir: fakeHome,
       workspaceDir: fakeWorkspace,
-      env: {},
+      env: makeXdgEnv(fakeHome),
     });
 
     // Skills checks
@@ -380,12 +391,11 @@ describe("inspectParity (hermetic isolated temp filesystem)", () => {
 
   test("honors OPENCODE_DISABLE_CLAUDE_CODE=true excluding ~/.claude/skills while preserving ~/.agents/skills", () => {
     const report = inspectParity({
-      platform: "linux",
       homeDir: fakeHome,
       workspaceDir: fakeWorkspace,
-      env: {
+      env: makeXdgEnv(fakeHome, {
         OPENCODE_DISABLE_CLAUDE_CODE: "true",
-      },
+      }),
     });
 
     expect(report.skills.opencodeOnly).not.toContain("claude-compat-skill");
@@ -441,10 +451,9 @@ describe("inspectParity (hermetic isolated temp filesystem)", () => {
       );
 
       const report = inspectParity({
-        platform: "linux",
         homeDir: isoHome,
         workspaceDir: isoWs,
-        env: {},
+        env: makeXdgEnv(isoHome),
       });
 
       // Malformed JSONC warning MUST NOT leak unquoted canary secret
@@ -460,7 +469,7 @@ describe("inspectParity (hermetic isolated temp filesystem)", () => {
         (s) => s.name === "linked-md-skill",
       );
       expect(ocEntry?.isSymlink).toBe(true);
-      expect(ocEntry?.resolvedTarget).toBe(
+      expect(ocEntry?.resolvedTarget?.replace(/\\/g, "/")).toBe(
         "~/.agents/skills/linked-md-skill/SKILL.md",
       );
 
@@ -472,9 +481,8 @@ describe("inspectParity (hermetic isolated temp filesystem)", () => {
         "Single skill stats check",
       );
       const singleReport = inspectParity({
-        platform: "linux",
         homeDir: singleHome,
-        env: {},
+        env: makeXdgEnv(singleHome),
       });
       // Exactly 2 paths anonymized (entry.path + entry.resolvedTarget), never double-counted to 3+
       expect(singleReport.skills.shared).toHaveLength(1);
@@ -490,15 +498,38 @@ describe("inspectParity (hermetic isolated temp filesystem)", () => {
         "Sibling directory boundary check",
       );
       const boundaryReport = inspectParity({
-        platform: "linux",
         homeDir: siblingHome,
         workspaceDir: wsBase,
-        env: {},
+        env: makeXdgEnv(siblingHome),
       });
       const boundaryEntry = boundaryReport.skills.shared.find(
         (s) => s.name === "global-not-project",
       );
       expect(boundaryEntry?.scope).toBe("global");
+
+      // Symlinked home & workspace aliases (simulates macOS /var -> /private/var and Windows 8.3 RUNNER~1 -> runneradmin)
+      const realAliasHome = join(isoRoot, "canonical-home");
+      const symlinkAliasHome = join(isoRoot, "symlink-home");
+      writeSkillDir(
+        join(realAliasHome, ".agents", "skills"),
+        "alias-skill",
+        "Skill under symlinked home alias",
+      );
+      symlinkSync(realAliasHome, symlinkAliasHome, "dir");
+
+      const aliasReport = inspectParity({
+        homeDir: symlinkAliasHome,
+        env: makeXdgEnv(symlinkAliasHome),
+      });
+      const aliasSerialized = JSON.stringify(aliasReport);
+      expect(aliasSerialized).not.toContain(symlinkAliasHome);
+      expect(aliasSerialized).not.toContain(realAliasHome);
+      const aliasSkill = aliasReport.skills.shared.find(
+        (s) => s.name === "alias-skill",
+      );
+      expect(aliasSkill?.resolvedTarget?.replace(/\\/g, "/")).toBe(
+        "~/.agents/skills/alias-skill",
+      );
     } finally {
       rmSync(isoRoot, { recursive: true, force: true });
     }

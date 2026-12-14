@@ -54,6 +54,8 @@ export type BlockedCategory = "dirtyroom_leakage" | "secret_file";
 export interface RedactionOptions {
   readonly homeDir?: string | undefined;
   readonly workspaceDir?: string | null | undefined;
+  readonly extraHomeDirs?: readonly string[] | undefined;
+  readonly extraWorkspaceDirs?: readonly string[] | undefined;
   readonly strict?: boolean | undefined;
   readonly failOnBlocked?: boolean | undefined;
   readonly maxDepth?: number | undefined;

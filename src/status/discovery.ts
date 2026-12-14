@@ -22,6 +22,7 @@ import type {
   ServiceDiscoveryInfo,
   StateServiceInfo,
 } from "../types.ts";
+import { withCanonicalPathAliases } from "../utils/canonical-paths.ts";
 import { asBoolean, asNumber, asString, isRecord } from "../utils/narrow.ts";
 
 export interface StatusDiscoveryOptions {
@@ -203,17 +204,19 @@ export function collectStatusReport(
   }
 
   const paths = resolveConnectorPaths(options?.paths);
-  const redactionOptions: RedactionOptions = {
+  const redactionOptions: RedactionOptions = withCanonicalPathAliases({
     homeDir: options?.redaction?.homeDir ?? paths.homeDir,
     workspaceDir:
       options?.redaction?.workspaceDir !== undefined
         ? options.redaction.workspaceDir
         : paths.workspaceDir,
+    extraHomeDirs: options?.redaction?.extraHomeDirs,
+    extraWorkspaceDirs: options?.redaction?.extraWorkspaceDirs,
     strict: options?.redaction?.strict ?? true,
     failOnBlocked: options?.redaction?.failOnBlocked,
     maxDepth: options?.redaction?.maxDepth,
     extraSecretPatterns: options?.redaction?.extraSecretPatterns,
-  };
+  });
 
   const statsBucket: RedactionStats[] = [];
   const safeDbPath = redactOptionalText(

@@ -5,6 +5,7 @@ import {
   type StatusReport,
 } from "../status/discovery.ts";
 import type { CliIo, CliRuntimeContext, RedactionOptions } from "../types.ts";
+import { withCanonicalPathAliases } from "../utils/canonical-paths.ts";
 import { parseCommandArgs } from "./args.ts";
 import { formatSafeCommandError } from "./errors.ts";
 
@@ -127,10 +128,10 @@ export function handleStatusCommand(
   const jsonFlag = flags.get("--json") === true;
   const dbPath = values.get("--db");
 
-  let errorRedaction: RedactionOptions = {
+  let errorRedaction: RedactionOptions = withCanonicalPathAliases({
     homeDir: ctx?.homeDir,
     workspaceDir: ctx?.cwd,
-  };
+  });
 
   try {
     if (!manifestFlag) {
@@ -141,10 +142,10 @@ export function handleStatusCommand(
         platform: ctx?.platform,
         cwd: ctx?.cwd,
       });
-      errorRedaction = {
+      errorRedaction = withCanonicalPathAliases({
         homeDir: resolved.homeDir,
         workspaceDir: resolved.workspaceDir,
-      };
+      });
     }
 
     const report = manifestFlag

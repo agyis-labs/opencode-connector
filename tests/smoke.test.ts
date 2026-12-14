@@ -149,7 +149,6 @@ describe("runCli in-process contract", () => {
         runCli(["status"], basic.io, {
           homeDir: isolatedHome,
           env: {},
-          platform: "linux",
         }),
       ).toBe(0);
       expect(basic.getStderr()).toBe("");
@@ -189,7 +188,6 @@ describe("runCli in-process contract", () => {
       const code = runCli(["status", "--json"], capture.io, {
         homeDir: isolatedHome,
         env: {},
-        platform: "linux",
       });
       expect(code).toBe(0);
       expect(capture.getStderr()).toBe("");

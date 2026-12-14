@@ -198,6 +198,105 @@ describe("redactText path anonymization", () => {
     );
     expect(result.stats.pathsAnonymized).toBe(2);
   });
+
+  test("mirrors macOS /private firmlink prefixes and preserves longest-prefix precedence without FS I/O", () => {
+    const sample = [
+      "Workspace realpath: /private/var/folders/ab/cd/T/test/work-repo/src/index.ts",
+      "Workspace raw: /var/folders/ab/cd/T/test/work-repo/README.md",
+      "Home realpath: /private/var/folders/ab/cd/T/test/home/.agents/skills/s/SKILL.md",
+      "Tmp realpath: /private/tmp/demo-home/notes.md",
+      "Tmp inverse: /tmp/demo-ws/app.ts",
+    ].join("\n");
+
+    const result = redactText(sample, {
+      homeDir: "/var/folders/ab/cd/T/test/home",
+      workspaceDir: "/var/folders/ab/cd/T/test/work-repo",
+      extraHomeDirs: ["/tmp/demo-home"],
+      extraWorkspaceDirs: ["/private/tmp/demo-ws"],
+    });
+
+    expect(result.value).toBe(
+      [
+        "Workspace realpath: <workspace>/src/index.ts",
+        "Workspace raw: <workspace>/README.md",
+        "Home realpath: ~/.agents/skills/s/SKILL.md",
+        "Tmp realpath: ~/notes.md",
+        "Tmp inverse: <workspace>/app.ts",
+      ].join("\n"),
+    );
+    expect(result.stats.pathsAnonymized).toBe(5);
+
+    // Nested workspace inside home under /var -> /private/var must still prefer <workspace> over ~
+    const nested = redactText(
+      "/private/var/folders/ab/cd/T/home/work-repo/a.ts and /private/var/folders/ab/cd/T/home/.config/x.json",
+      {
+        homeDir: "/var/folders/ab/cd/T/home",
+        workspaceDir: "/var/folders/ab/cd/T/home/work-repo",
+      },
+    );
+    expect(nested.value).toBe("<workspace>/a.ts and ~/.config/x.json");
+    expect(nested.stats.pathsAnonymized).toBe(2);
+  });
+
+  test("anonymizes extraHomeDirs, extraWorkspaceDirs, and Windows 8.3 short-name paths (RUNNER~1)", () => {
+    const winShort = redactText(
+      "Temp: C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\x and lower: c:\\users\\runner~1\\logs\\out.txt",
+    );
+    expect(winShort.value).toBe(
+      "Temp: ~\\AppData\\Local\\Temp\\x and lower: ~\\logs\\out.txt",
+    );
+    expect(winShort.stats.pathsAnonymized).toBe(2);
+
+    const aliasRes = redactText(
+      [
+        "Win canon ws: C:\\Users\\runneradmin\\AppData\\Local\\Temp\\t\\ws\\out.jsonl",
+        "Win canon home: C:\\Users\\runneradmin\\AppData\\Local\\Temp\\t\\home\\.agents\\SKILL.md",
+        "Linux symlink ws: /mnt/real-drive/projects/demo/src/a.ts",
+      ].join("\n"),
+      {
+        homeDir: "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\t\\home",
+        workspaceDir: "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\t\\ws",
+        extraHomeDirs: ["C:\\Users\\runneradmin\\AppData\\Local\\Temp\\t\\home"],
+        extraWorkspaceDirs: [
+          "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\t\\ws",
+          "/mnt/real-drive/projects/demo",
+        ],
+      },
+    );
+    expect(aliasRes.value).toBe(
+      [
+        "Win canon ws: <workspace>\\out.jsonl",
+        "Win canon home: ~\\.agents\\SKILL.md",
+        "Linux symlink ws: <workspace>/src/a.ts",
+      ].join("\n"),
+    );
+    expect(aliasRes.stats.pathsAnonymized).toBe(3);
+  });
+
+  test("anonymizes forward-slash Windows paths, file:/// URIs, and NTFS case-mismatched paths without stranding drive letters", () => {
+    expect(redactText("C:/Users/alice/work").value).toBe("~/work");
+    expect(redactText("file:///C:/Users/alice/work").value).toBe(
+      "file:///~/work",
+    );
+
+    expect(
+      redactText("uri=file:///D:/projects/secret-repo/src/a.ts", {
+        workspaceDir: "D:\\projects\\secret-repo",
+      }).value,
+    ).toBe("uri=file:///<workspace>/src/a.ts");
+
+    expect(
+      redactText("uri=file:///C:/Users/alice/ws/src/a.ts", {
+        workspaceDir: "C:\\Users\\alice\\ws",
+      }).value,
+    ).toBe("uri=file:///<workspace>/src/a.ts");
+
+    expect(
+      redactText("path=d:\\PROJECTS\\Secret-Repo\\src\\a.ts", {
+        workspaceDir: "D:\\projects\\secret-repo",
+      }).value,
+    ).toBe("path=<workspace>\\src\\a.ts");
+  });
 });
 
 describe("hard-blocked .dirtyroom and credential files", () => {

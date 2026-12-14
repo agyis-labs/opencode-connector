@@ -75,9 +75,15 @@ const NAMED_SECRET_ASSIGNMENT_PATTERN =
   /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]*(?:x-codeium-csrf-token|x-csrf-token|antigravity[_-]?csrf[_-]?token|codeium[_-]?csrf[_-]?token|opencode[_-]?server[_-]?password|opencode[_-]?api[_-]?key|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|id[_-]?token|secret[_-]?key|client[_-]?secret|service[_-]?token|bearer[_-]?token|csrf[_-]?token|private[_-]?key|server[_-]?password|password|passwd)["']?\s*[:=]\s*)(?:"(?!\[REDACTED:|\[BLOCKED:)((?:[^"\\\r\n]|\\.)+)"|'(?!\[REDACTED:|\[BLOCKED:)((?:[^'\\\r\n]|\\.)+)'|(?!\[REDACTED:|\[BLOCKED:|null\b|undefined\b|true\b|false\b|["'])([^\s"',;}{&]+))/gi;
 
 const GENERIC_HOME_PATTERNS: readonly RegExp[] = [
+  /(?:^|(?<=[\s"'`(\[{,=:@])|(?<=file:\/\/\/?))[A-Za-z]:[/\\][Uu]sers[/\\][A-Za-z0-9._~-]+(?=$|[/\\\s"'`)\]},;<>:])/g,
   /(?:^|(?<=[\s"'`(\[{,=:@])|(?<=file:\/\/))\/home\/[A-Za-z0-9._-]+(?=$|[/\\\s"'`)\]},;<>:])/g,
   /(?:^|(?<=[\s"'`(\[{,=:@])|(?<=file:\/\/))\/Users\/[A-Za-z0-9._-]+(?=$|[/\\\s"'`)\]},;<>:])/g,
-  /(?:^|(?<=[\s"'`(\[{,=:@]))[A-Za-z]:\\Users\\[A-Za-z0-9._-]+(?=$|[/\\\s"'`)\]},;<>:])/g,
+];
+
+const MACOS_FIRMLINK_PREFIXES: readonly string[] = [
+  "/var/",
+  "/tmp/",
+  "/etc/",
 ];
 
 const SENSITIVE_KEY_EXACT: ReadonlySet<string> = new Set([
@@ -208,6 +214,32 @@ function buildPathPrefixVariants(rawPath: string): readonly string[] {
   } else if (/^[A-Za-z]:\//.test(base)) {
     variants.add(base.replace(/\//g, "\\"));
   }
+
+  // Mirror macOS firmlink prefixes (/var, /tmp, /etc <-> /private/...) with zero FS I/O.
+  for (const candidate of [...variants]) {
+    if (
+      candidate === "/var" ||
+      candidate === "/tmp" ||
+      candidate === "/etc"
+    ) {
+      variants.add(`/private${candidate}`);
+    } else if (
+      candidate === "/private/var" ||
+      candidate === "/private/tmp" ||
+      candidate === "/private/etc"
+    ) {
+      variants.add(candidate.slice("/private".length));
+    } else {
+      for (const prefix of MACOS_FIRMLINK_PREFIXES) {
+        if (candidate.startsWith(prefix)) {
+          variants.add(`/private${candidate}`);
+        } else if (candidate.startsWith(`/private${prefix}`)) {
+          variants.add(candidate.slice("/private".length));
+        }
+      }
+    }
+  }
+
   return [...variants].sort((a, b) => b.length - a.length);
 }
 
@@ -216,9 +248,10 @@ function replacePathPrefix(
   prefix: string,
   replacement: string,
 ): { readonly output: string; readonly count: number } {
+  const isWindowsDrivePrefix = /^[A-Za-z]:[/\\]/.test(prefix);
   const regex = new RegExp(
-    `(?:^|(?<=[\\s"'\`(\\[{,=:@])|(?<=file:\\/\\/))${escapeRegExp(prefix)}(?=$|[/\\\\\\s"'\`)\\]},;<>:])`,
-    "g",
+    `(?:^|(?<=[\\s"'\`(\\[{,=:@])|(?<=file:\\/\\/\\/?))${escapeRegExp(prefix)}(?=$|[/\\\\\\s"'\`)\\]},;<>:])`,
+    isWindowsDrivePrefix ? "gi" : "g",
   );
   let count = 0;
   const output = input.replace(regex, () => {
@@ -449,32 +482,38 @@ export function redactText(
       }
     }
 
-    // Pass 3: Anonymize workspace root (longest match first), homeDir, and generic user-home prefixes
+    // Pass 3: Anonymize workspace root (longest match first), homeDir, canonical aliases, and generic user-home prefixes
     const configuredPrefixes: {
       readonly prefix: string;
       readonly replacement: string;
     }[] = [];
+    const seenPrefixes = new Set<string>();
 
-    if (
-      typeof options?.workspaceDir === "string" &&
-      options.workspaceDir.trim().length > 0
-    ) {
-      for (const variant of buildPathPrefixVariants(options.workspaceDir)) {
-        configuredPrefixes.push({
-          prefix: variant,
-          replacement: "<workspace>",
-        });
+    const addPrefixes = (
+      rawDirs: readonly (string | null | undefined)[],
+      replacement: "<workspace>" | "~",
+    ): void => {
+      for (const dir of rawDirs) {
+        if (typeof dir !== "string" || dir.trim().length === 0) {
+          continue;
+        }
+        for (const variant of buildPathPrefixVariants(dir)) {
+          if (!seenPrefixes.has(variant)) {
+            seenPrefixes.add(variant);
+            configuredPrefixes.push({ prefix: variant, replacement });
+          }
+        }
       }
-    }
+    };
 
-    if (
-      typeof options?.homeDir === "string" &&
-      options.homeDir.trim().length > 0
-    ) {
-      for (const variant of buildPathPrefixVariants(options.homeDir)) {
-        configuredPrefixes.push({ prefix: variant, replacement: "~" });
-      }
-    }
+    addPrefixes(
+      [options?.workspaceDir, ...(options?.extraWorkspaceDirs ?? [])],
+      "<workspace>",
+    );
+    addPrefixes(
+      [options?.homeDir, ...(options?.extraHomeDirs ?? [])],
+      "~",
+    );
 
     configuredPrefixes.sort((a, b) => b.prefix.length - a.prefix.length);
 
