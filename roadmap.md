@@ -10,7 +10,7 @@ This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector
 | :--- | :--- | :--- |
 | **Phase 0** | Foundation, Architecture & Governance Lock | **Complete (`d0dc39b`)** |
 | **Phase 1** | Read-Only OpenCode Discovery, Summarizer & Parity | **Complete (`a1ea0d6`)** |
-| **Phase 2** | Agyis Contract Bridges & Quality Gate Graduation | **Complete (Ready for `main` merge on `ag/phase-2c-quality-gates`)** |
+| **Phase 2** | Agyis Contract Bridges & Quality Gate Graduation | **Complete (`ce30bce`, 3/3 OS CI green)** |
 | **Phase 3** | Active Bidirectional Steering & Dual-Platform Stdio MCP | Planned |
 | **Phase 4** | Release Packaging & Modular Upstream Cohesion | Planned |
 
@@ -71,7 +71,7 @@ This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector
 
 ## Phase 2 — Agyis Contract Bridges & Quality Gate Graduation
 
-**Status:** Complete (Batons `60be9ab` & Telemetry `9b62e34` on `main`; Fitness Gate & Multi-OS CI Matrix on `ag/phase-2c-quality-gates`)
+**Status:** Complete (`main` @ `ce30bce`; Batons `60be9ab`, Telemetry `9b62e34`, Fitness/CI `67ad5a5`, Cross-OS hardening `23e4049` → `ce30bce`)
 
 ### Entry Criteria
 - [x] Phase 1 read-only driver, redaction engine, and discovery commands merged on `main` (`a1ea0d6`).
@@ -91,7 +91,7 @@ This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector
 ### Exit Verification Gates
 - [x] Architectural fitness gate (`bun run check:fitness`) passes with `0` violations.
 - [x] Contract fixture verification confirms `[CROSSTALK-V1]` envelope and `crosstalk.baton.v1` parity across both the hermetic test suite and read-only `agyis-harness` parity verification without importing or editing `agyis-harness` code.
-- [ ] Remote Ubuntu/macOS/Windows CI matrix green run (multi-OS workflow matrix is configured in `.github/workflows/ci.yml` and the full Linux local test/fitness/typecheck suite passes; remote macOS and Windows runner execution activates when pushed to GitHub).
+- [x] Remote Ubuntu/macOS/Windows CI matrix green run (verified 3/3 `success` on GitHub Actions run [`49219122809`](https://github.com/agyis-labs/opencode-connector/actions/runs/49219122809) at `ce30bce`).
 
 ---
 
@@ -100,7 +100,7 @@ This roadmap defines the phased delivery plan for `agyis-labs/opencode-connector
 **Status:** Planned
 
 ### Entry Criteria
-- Phase 2 baton contract, redaction guards, and fitness/matrix CI merged on `main`.
+- [x] Phase 2 baton contract, redaction guards, and fitness/matrix CI merged on `main` (`ce30bce`).
 
 ### Deliverables
 - Sanctioned active steering (`agyis-occ steer`):

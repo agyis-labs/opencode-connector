@@ -126,7 +126,7 @@ Read [`docs/dual-platform-workflow.md`](docs/dual-platform-workflow.md) for the 
 | :--- | :--- | :--- |
 | **Phase 0** | Foundation, Architecture, ADRs, Dual-Platform Rules & Green Bun Skeleton | **Complete (`d0dc39b`)** |
 | **Phase 1** | Read-Only OpenCode SQLite Discovery, Compaction Summarizer & Parity | **Complete (`a1ea0d6`)** |
-| **Phase 2** | `[CROSSTALK-V1]` Batons, Audit Pipeline v2 JSONL & Fitness/Matrix CI Graduation | **Complete** |
+| **Phase 2** | `[CROSSTALK-V1]` Batons, Audit Pipeline v2 JSONL & Fitness/Matrix CI Graduation | **Complete (`ce30bce`)** |
 | **Phase 3** | Active Bidirectional Steering (`opencode`/`agy`) & Dual-Platform Stdio MCP | Planned |
 | **Phase 4** | Standalone Binary Packaging, `doctor` Diagnostics & Upstream Cohesion Docs | Planned |
 
