@@ -944,7 +944,31 @@ describe("agyis-occ baton CLI end-to-end (hermetic, mocked runner)", () => {
       expect(ledgerOnlyReport.dispatch.plan.dryRun).toBe(true);
       expect(ledgerOnlyReport.dispatch.executed).toBe(false);
       expect(ledgerOnlyReport.written.inboundPath).not.toBeNull();
-      expect(existsSync(ledgerOnlyReport.written.inboundPath ?? "")).toBe(true);
+      expect(ledgerOnlyReport.written.inboundPath).toContain(
+        `inbound_${ledgerOnlyReport.conversationId}.json`,
+      );
+      expect(
+        existsSync(
+          join(
+            ws,
+            ".agents",
+            "artifacts",
+            "crosstalk",
+            `inbound_${ledgerOnlyReport.conversationId}.json`,
+          ),
+        ),
+      ).toBe(true);
+      expect(
+        existsSync(
+          join(
+            ws,
+            ".agents",
+            "artifacts",
+            "crosstalk",
+            `outbound_${ledgerOnlyReport.conversationId}.json`,
+          ),
+        ),
+      ).toBe(true);
 
       // Human text output also reflects WRITTEN mode when --write is used without --send
       const ledgerOnlyTextIo = createCaptureIo();
