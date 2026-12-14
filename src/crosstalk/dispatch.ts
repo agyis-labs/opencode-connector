@@ -29,7 +29,9 @@ const RETRYABLE_OPENCODE_ERROR_TYPES: ReadonlySet<string> = new Set([
 
 const RETRYABLE_OPENCODE_ERROR_STATUSES: ReadonlySet<number> = new Set([
   429,
+  502,
   503,
+  504,
   529,
 ]);
 
@@ -326,6 +328,9 @@ export function buildDispatchPlan(
       options.targetWorkspace,
       "--json",
     ];
+    if (options.strict === true) {
+      args.push("--strict");
+    }
     if (options.dryRun) {
       args.push("--dry-run");
     }

@@ -241,8 +241,13 @@ function sanitizeDispatchForOutput(
 }
 
 function formatBatonText(report: BatonCommandReport): string {
+  const modeLabel = report.dryRun
+    ? "DRY-RUN"
+    : report.dispatch.executed
+      ? "DISPATCHED"
+      : "WRITTEN";
   const lines: string[] = [
-    `Crosstalk Baton [${report.dryRun ? "DRY-RUN" : "DISPATCHED"}]`,
+    `Crosstalk Baton [${modeLabel}]`,
     `Target: ${report.target} | Intent: ${report.intent} | CID: ${report.conversationId}`,
     `Route: ${report.inbound.from_project} -> ${report.inbound.to_project} (hop ${report.inbound.hop}/${report.inbound.max_hops})`,
     `Title: ${report.inbound.title}`,
@@ -387,7 +392,14 @@ export function handleBatonCommand(
     );
     return 2;
   }
-  const dryRun = !sendFlag;
+  if (writeLatestFlag && !writeFlag) {
+    io.stderr(
+      `Error: Option "--write-latest" requires "--write". Run "${CLI_NAME} baton --help" for usage.\n`,
+    );
+    return 2;
+  }
+  const dispatchDryRun = !sendFlag;
+  const reportDryRun = !sendFlag && !writeFlag;
 
   const target = parseTarget(values.get("--target"));
   if (target === null) {
@@ -684,7 +696,7 @@ export function handleBatonCommand(
       fallbackModels: sanitizedFallbackModels,
       agent: values.get("--agent") ?? null,
       autoApprove,
-      dryRun,
+      dryRun: dispatchDryRun,
       timeoutMs,
     });
 
@@ -755,7 +767,7 @@ export function handleBatonCommand(
 
     const report: BatonCommandReport = {
       ok: dispatchOk,
-      dryRun,
+      dryRun: reportDryRun,
       target,
       intent,
       conversationId: resolvedCid,

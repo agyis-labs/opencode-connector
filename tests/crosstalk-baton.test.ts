@@ -903,7 +903,22 @@ describe("agyis-occ baton CLI end-to-end (hermetic, mocked runner)", () => {
       ).toBe(2);
       expect(existsSync(join(ws, ".agents"))).toBe(false);
 
+      // --write-latest without --write exits 2 cleanly with zero disk writes (P3-3)
+      const latestOnlyIo = createCaptureIo();
+      expect(
+        runCli(
+          ["baton", "--write-latest", "--summary", "requires --write"],
+          latestOnlyIo.io,
+          { cwd: ws, homeDir: SYNTHETIC_HOME_DIR, env: {} },
+        ),
+      ).toBe(2);
+      expect(latestOnlyIo.getStderr()).toContain(
+        'Option "--write-latest" requires "--write".',
+      );
+      expect(existsSync(join(ws, ".agents"))).toBe(false);
+
       // Ledger-only --write (neither --dry-run nor --send) persists ledgers without invoking runner
+      // and distinguishes report.dryRun (false) from dispatch.plan.dryRun (true) (P2-2)
       let ledgerOnlyCalls = 0;
       const ledgerOnlyIo = createCaptureIo();
       expect(
@@ -925,8 +940,24 @@ describe("agyis-occ baton CLI end-to-end (hermetic, mocked runner)", () => {
       const ledgerOnlyReport = JSON.parse(
         ledgerOnlyIo.getStdout(),
       ) as BatonCommandReport;
+      expect(ledgerOnlyReport.dryRun).toBe(false);
+      expect(ledgerOnlyReport.dispatch.plan.dryRun).toBe(true);
+      expect(ledgerOnlyReport.dispatch.executed).toBe(false);
       expect(ledgerOnlyReport.written.inboundPath).not.toBeNull();
       expect(existsSync(ledgerOnlyReport.written.inboundPath ?? "")).toBe(true);
+
+      // Human text output also reflects WRITTEN mode when --write is used without --send
+      const ledgerOnlyTextIo = createCaptureIo();
+      expect(
+        runCli(
+          ["baton", "--write", "--summary", "ledger-only text mode"],
+          ledgerOnlyTextIo.io,
+          { cwd: ws, homeDir: SYNTHETIC_HOME_DIR, env: {} },
+        ),
+      ).toBe(0);
+      expect(ledgerOnlyTextIo.getStdout()).toContain(
+        "Crosstalk Baton [WRITTEN]",
+      );
     });
 
     const missing = createCaptureIo();
@@ -1305,7 +1336,26 @@ describe("agyis-occ baton CLI end-to-end (hermetic, mocked runner)", () => {
         "--workspace",
         ws,
         "--json",
+        "--strict",
       ]);
+
+      // Verify steer plan omits --strict when strict is explicitly false (P3-1)
+      const nonStrictSteerPlan = buildDispatchPlan({
+        target: "antigravity",
+        targetWorkspace: ws,
+        toProject: "peer-repo",
+        intent: "steer",
+        title: "Non-strict steer",
+        body: "Body",
+        envelope: "[CROSSTALK-V1]\n[/CROSSTALK-V1]",
+        hop: 1,
+        maxHops: 2,
+        targetCid: "ag-peer-999",
+        strict: false,
+        dryRun: true,
+      });
+      expect(nonStrictSteerPlan.args).not.toContain("--strict");
+      expect(nonStrictSteerPlan.args).toContain("--dry-run");
     });
   });
 
@@ -1457,8 +1507,8 @@ describe("OpenCode same-session continuation & opt-in model failover hot-swap", 
       ),
     ).toBe(true);
 
-    // True cases: HTTP 429, 503, 529
-    for (const status of [429, 503, 529]) {
+    // True cases: HTTP 429, 502, 503, 504, 529 (P3-4 gateway failover resilience)
+    for (const status of [429, 502, 503, 504, 529]) {
       expect(
         isRetryableOpenCodeError(
           {
@@ -1475,6 +1525,61 @@ describe("OpenCode same-session continuation & opt-in model failover hot-swap", 
           1,
         ),
       ).toBe(true);
+    }
+
+    // End-to-end failover verification on HTTP 502 and 504 gateway errors (P3-4)
+    for (const gatewayStatus of [502, 504]) {
+      const gatewayCalls: CommandRunnerInput[] = [];
+      const gatewayPlan = buildDispatchPlan({
+        target: "opencode",
+        targetWorkspace: tmpdir(),
+        toProject: "peer-repo",
+        intent: "handoff",
+        title: `Gateway ${gatewayStatus} Failover`,
+        body: "Verify gateway failover",
+        envelope: "[CROSSTALK-V1]\n[/CROSSTALK-V1]",
+        hop: 1,
+        maxHops: 2,
+        model: "provider/primary",
+        fallbackModels: ["provider/gateway-backup"],
+        dryRun: false,
+      });
+
+      const gatewayResult = executeDispatch(gatewayPlan, {
+        runner: (input) => {
+          gatewayCalls.push(input);
+          if (gatewayCalls.length === 1) {
+            return {
+              exitCode: 1,
+              stdout: JSON.stringify({
+                type: "error",
+                sessionID: `ses_gw_${gatewayStatus}`,
+                error: {
+                  type: "provider.gateway",
+                  status: gatewayStatus,
+                  message: `Upstream HTTP ${gatewayStatus}`,
+                },
+              }),
+              stderr: "",
+            };
+          }
+          return {
+            exitCode: 0,
+            stdout: JSON.stringify({
+              type: "text",
+              sessionID: `ses_gw_ok_${gatewayStatus}`,
+              part: { text: `Recovered after ${gatewayStatus}` },
+            }),
+            stderr: "",
+          };
+        },
+      });
+
+      expect(gatewayCalls).toHaveLength(2);
+      expect(gatewayResult.exitCode).toBe(0);
+      expect(gatewayResult.selectedModel).toBe("provider/gateway-backup");
+      expect(gatewayResult.attempts).toHaveLength(2);
+      expect(gatewayResult.attempts?.[0]?.retryableError).toBe(true);
     }
 
     // True cases: message / stderr patterns
