@@ -28,9 +28,10 @@ export type ImplementedCommandName =
   | "inspect"
   | "summarize"
   | "parity"
-  | "baton";
+  | "baton"
+  | "telemetry";
 
-export type PlannedCommandName = "telemetry" | "steer" | "mcp" | "doctor";
+export type PlannedCommandName = "steer" | "mcp" | "doctor";
 
 export interface CommandSpec<TName extends string = string> {
   readonly name: TName;
@@ -101,15 +102,15 @@ export const IMPLEMENTED_COMMAND_SPECS: readonly ImplementedCommandSpec[] =
       summary:
         "Build, write, and dispatch sanitized [CROSSTALK-V1] batons (dry-run default)",
     }),
-  ]);
-
-export const PLANNED_COMMAND_SPECS: readonly PlannedCommandSpec[] =
-  Object.freeze([
     Object.freeze({
       name: "telemetry",
       phase: 2,
       summary: "Export Audit Pipeline v2 normalized JSONL telemetry",
     }),
+  ]);
+
+export const PLANNED_COMMAND_SPECS: readonly PlannedCommandSpec[] =
+  Object.freeze([
     Object.freeze({
       name: "steer",
       phase: 3,

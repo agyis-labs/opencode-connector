@@ -84,9 +84,9 @@ describe("CONNECTOR_MANIFEST contract", () => {
       "summarize",
       "parity",
       "baton",
+      "telemetry",
     ]);
     expect(CONNECTOR_MANIFEST.plannedCommands).toEqual([
-      "telemetry",
       "steer",
       "mcp",
       "doctor",
@@ -126,7 +126,7 @@ describe("runCli in-process contract", () => {
       expect(code).toBe(0);
       expect(capture.getStderr()).toBe("");
       expect(capture.getStdout()).toContain(
-        "Implemented Commands (Phase 1 + Phase 2a Baton PoC):",
+        "Implemented Commands (Phase 1 + Phase 2):",
       );
       expect(capture.getStdout()).toContain("status");
       expect(capture.getStdout()).toContain("sessions");
@@ -134,6 +134,7 @@ describe("runCli in-process contract", () => {
       expect(capture.getStdout()).toContain("summarize");
       expect(capture.getStdout()).toContain("parity");
       expect(capture.getStdout()).toContain("baton");
+      expect(capture.getStdout()).toContain("telemetry");
       expect(capture.getStdout()).toContain("[planned");
       expect(capture.getStdout()).toContain("mcp");
     }
@@ -230,7 +231,8 @@ describe("runCli in-process contract", () => {
       ["status", "--bad-flag"],
       ["baton"],
       ["baton", "--dry-run", "--send", "--summary", "conflict"],
-      ["telemetry"],
+      ["telemetry", "--record-types", "invalid_type"],
+      ["telemetry", "--bad-flag"],
       ["steer"],
       ["mcp"],
       ["doctor"],

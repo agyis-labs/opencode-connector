@@ -6,6 +6,7 @@ import { handleParityCommand } from "./commands/parity.ts";
 import { handleSessionsCommand } from "./commands/sessions.ts";
 import { handleStatusCommand } from "./commands/status.ts";
 import { handleSummarizeCommand } from "./commands/summarize.ts";
+import { handleTelemetryCommand } from "./commands/telemetry.ts";
 import {
   CLI_NAME,
   IMPLEMENTED_COMMAND_SPECS,
@@ -51,10 +52,10 @@ function formatHelp(): string {
     `  ${CLI_NAME} --version | -v`,
     `  ${CLI_NAME} --help | -h`,
     "",
-    "Implemented Commands (Phase 1 + Phase 2a Baton PoC):",
+    "Implemented Commands (Phase 1 + Phase 2):",
     implementedLines,
     "",
-    "Planned Commands (Phases 2-4):",
+    "Planned Commands (Phases 3-4):",
     plannedLines,
     "",
     "Examples:",
@@ -65,6 +66,7 @@ function formatHelp(): string {
     `  ${CLI_NAME} summarize <session-id> --ndjson`,
     `  ${CLI_NAME} parity --workspace . --json`,
     `  ${CLI_NAME} baton --to-project <repo> --summary "..." --json`,
+    `  ${CLI_NAME} telemetry --limit 10 --output telemetry.jsonl`,
     "",
   ].join("\n");
 }
@@ -117,6 +119,8 @@ export function runCli(
       return handleParityCommand(rest, io, ctx);
     case "baton":
       return handleBatonCommand(rest, io, ctx);
+    case "telemetry":
+      return handleTelemetryCommand(rest, io, ctx);
     default:
       break;
   }

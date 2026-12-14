@@ -36,7 +36,7 @@ function normalizePositiveLimit(
   return Math.max(0, Math.floor(value));
 }
 
-function sortMessagesBySeq(
+export function sortMessagesBySeq(
   messages: readonly OpenCodeMessage[],
 ): readonly OpenCodeMessage[] {
   return messages
@@ -64,18 +64,18 @@ function sortMessagesBySeq(
     .map((entry) => entry.message);
 }
 
-function isCompactionMessage(message: OpenCodeMessage): boolean {
+export function isCompactionMessage(message: OpenCodeMessage): boolean {
   return (
     message.normalizedType === "compaction" ||
     message.type.toLowerCase() === "compaction"
   );
 }
 
-function collapseWhitespace(raw: string): string {
+export function collapseWhitespace(raw: string): string {
   return raw.replace(/\s+/g, " ").trim();
 }
 
-function truncateCleanly(text: string, maxChars: number): string {
+export function truncateCleanly(text: string, maxChars: number): string {
   if (maxChars <= 0) {
     return "";
   }

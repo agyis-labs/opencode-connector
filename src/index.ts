@@ -107,6 +107,39 @@ export {
   type ExecuteDispatchOptions,
 } from "./crosstalk/dispatch.ts";
 
+export {
+  ALL_TELEMETRY_RECORD_TYPES,
+  TELEMETRY_SCHEMA_VERSION,
+  TELEMETRY_SOURCE,
+  TelemetryOutputPathError,
+  TelemetrySessionNotFoundError,
+  exportTelemetryFromRepository,
+  extractSessionTelemetry,
+  formatTelemetryJsonl,
+  parseTelemetryRecordTypes,
+  validateTelemetryOutputPath,
+  writeTelemetryJsonlAtomic,
+  type ExtractSessionTelemetryOptions,
+  type SessionTelemetryExtraction,
+  type TelemetryExportOptions,
+  type TelemetryExportResult,
+  type TelemetryInterventionType,
+  type TelemetryOutputPathValidation,
+  type TelemetryRecord,
+  type TelemetryRecordBase,
+  type TelemetryRecordCounts,
+  type TelemetryRecordType,
+  type TelemetrySessionRecord,
+  type TelemetryStepRecord,
+  type TelemetryToolCallRecord,
+  type TelemetryToolStatus,
+  type TelemetryUserInterventionRecord,
+  type WriteTelemetryJsonlOptions,
+  type WriteTelemetryJsonlResult,
+} from "./telemetry/exporter.ts";
+
+export type { TelemetryCommandReport } from "./commands/telemetry.ts";
+
 export type {
   AntigravityDispatchSummary,
   ArtifactPathCheck,
